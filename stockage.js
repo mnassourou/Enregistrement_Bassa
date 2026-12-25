@@ -1,0 +1,23 @@
+// Enregistrements conservés dans IndexedDB. Clé : id de la phrase.
+// Valeur : { id, etat:'enregistre'|'passe', audio?:Blob, dureeMs?, date }
+let ouverture;
+function ouvrir() {
+  ouverture ??= new Promise((ok, ko) => {
+    const r = indexedDB.open('voix-bassa', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('prises', { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => { ouverture = undefined; ko(r.error); };
+  });
+  return ouverture;
+}
+async function operation(mode, action) {
+  const db = await ouvrir();
+  return new Promise((ok, ko) => {
+    const tx = db.transaction('prises', mode);
+    const r = action(tx.objectStore('prises'));
+    tx.oncomplete = () => ok(r.result);
+    tx.onabort = tx.onerror = () => ko(tx.error);
+  });
+}
+export const lireTout = () => operation('readonly', s => s.getAll());
+export const ecrire = prise => operation('readwrite', s => s.put(prise));

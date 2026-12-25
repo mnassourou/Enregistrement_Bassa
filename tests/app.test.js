@@ -1,0 +1,134 @@
+// Parcours complet dans Chromium avec un micro simulé (bips), puis avec un micro muet.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, extname } from 'node:path';
+import { chromium } from 'playwright';
+
+const racine = new URL('..', import.meta.url).pathname;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let serveur, base, dossier;
+
+before(async () => {
+  dossier = await mkdtemp(join(tmpdir(), 'voix-'));
+  serveur = createServer(async (req, res) => {
+    // Servi sous un sous-dossier, comme sur GitHub Pages.
+    const chemin = new URL(req.url, 'http://x').pathname.replace('/voix-bassa/', '') || 'index.html';
+    try {
+      const corps = await readFile(join(racine, chemin));
+      res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream' }).end(corps);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise(r => serveur.listen(0, r));
+  base = `http://localhost:${serveur.address().port}/voix-bassa/`;
+});
+after(() => serveur.close());
+
+async function lancer(t, args = [], micro = '--use-fake-ui-for-media-stream') {
+  const nav = await chromium.launch({ args: ['--use-fake-device-for-media-stream', micro, ...args] });
+  t.after(() => nav.close());
+  const ctx = await nav.newContext({ viewport: { width: 360, height: 640 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  page.erreurs = [];
+  page.on('pageerror', e => page.erreurs.push(String(e)));
+  await page.goto(base);
+  return { ctx, page };
+}
+async function enregistrer(page, ms = 1500) {
+  await page.click('#micro');
+  await page.waitForSelector('#studio.enregistre');
+  await page.waitForTimeout(ms);
+  await page.click('#micro');
+  await page.waitForSelector('#studio:not(.enregistre) #micro:not([disabled])');
+}
+const attendre = (page, texte) => page.waitForFunction(t => document.querySelector('#position').textContent === t, texte);
+const message = page => page.textContent('#msg-studio');
+
+test('enregistrer, réécouter, refaire, passer, reprendre hors connexion, exporter', async t => {
+  const { ctx, page } = await lancer(t);
+  const photo = async n => { if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, n + '.png') }); };
+  await photo('1-accueil');
+  await page.click('#continuer');
+  await photo('2-phrase');
+
+  await page.click('#micro');
+  await page.waitForSelector('#studio.enregistre');
+  await page.waitForTimeout(1200);
+  await photo('3-enregistre');
+  await page.click('#micro');
+  await page.waitForFunction(() => document.querySelector('#msg-studio').textContent === 'Enregistré.');
+  await photo('4-termine');
+
+  await page.click('#ecouter');
+  assert.equal(await page.textContent('#ecouter'), 'Arrêter');
+  await page.waitForFunction(() => document.querySelector('#ecouter').textContent === 'Réécouter');
+
+  await enregistrer(page, 100);
+  assert.match(await message(page), /trop court/);
+  assert.equal(await page.textContent('#suivant'), 'Suivante', 'la première prise est conservée');
+
+  await page.click('#suivant');
+  await attendre(page, '2 sur 40');
+  await page.click('#suivant'); // phrase 2 passée
+  await attendre(page, '3 sur 40');
+  await enregistrer(page);
+
+  // Retour Android en pleine prise : la prise est abandonnée sans bloquer l'application.
+  await page.click('#suivant');
+  await attendre(page, '4 sur 40');
+  await page.click('#micro');
+  await page.waitForSelector('#studio.enregistre');
+  await page.goBack();
+  await attendre(page, '3 sur 40');
+  assert.equal(await page.isEnabled('#suivant'), true);
+
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await ctx.setOffline(true);
+  await new Promise(r => { serveur.closeAllConnections(); r(); });
+  await page.goto(base);
+  await page.reload();
+  assert.match(await page.textContent('#compte'), /^2 phrases enregistrées sur 40/);
+  await photo('5-liste');
+
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#envoyer')]);
+  const zip = join(dossier, 'e.zip');
+  await dl.saveAs(zip);
+  await photo('6-export');
+  execFileSync('unzip', ['-tq', zip]);
+  execFileSync('unzip', ['-q', zip, '-d', join(dossier, 'e')]);
+  const index = JSON.parse(await readFile(join(dossier, 'e/index.json'), 'utf8'));
+  assert.equal(index.phrases.length, 40);
+  assert.deepEqual(index.phrases.slice(0, 4).map(p => p.etat), ['enregistre', 'passe', 'enregistre', 'a_faire']);
+  for (const p of index.phrases.filter(p => p.fichier)) {
+    const audio = await readFile(join(dossier, 'e', p.fichier));
+    assert.equal(audio.readUInt32BE(0), 0x1a45dfa3, 'en-tête WebM');
+    assert.ok(audio.length > 2000 && p.pic > 0.02);
+  }
+  if (process.env.CAPTURES) execFileSync('cp', ['-r', join(dossier, 'e'), process.env.CAPTURES]);
+  assert.deepEqual(page.erreurs, []);
+});
+
+test('un micro muet déclenche un avertissement', async t => {
+  const wav = Buffer.alloc(44 + 96000);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + 96000, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24); wav.writeUInt32LE(96000, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(96000, 40);
+  const f = join(dossier, 'muet.wav');
+  await writeFile(f, wav);
+  const { page } = await lancer(t, [`--use-file-for-fake-audio-capture=${f}`]);
+  await page.click('#continuer');
+  await enregistrer(page);
+  assert.match(await message(page), /presque rien/);
+});
+
+test('un micro refusé affiche la marche à suivre', async t => {
+  const { page } = await lancer(t, [], '--use-fake-ui-for-media-stream=deny');
+  await page.click('#continuer');
+  await page.click('#micro');
+  await page.waitForFunction(() => /micro est bloqué/.test(document.querySelector('#msg-studio').textContent));
+  assert.equal(await page.isEnabled('#micro'), true);
+});

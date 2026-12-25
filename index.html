@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d2b5e">
+<title>Voix bassa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="accueil" hidden>
+  <header>
+    <h1>Voix bassa</h1>
+    <p>Lisez la phrase en français, puis dites‑la en bassa comme vous la diriez à un proche.</p>
+  </header>
+  <section class="avancement">
+    <p id="compte"></p>
+    <progress id="barre" max="1" value="0" aria-labelledby="compte"></progress>
+    <button id="continuer" class="principal"></button>
+    <button id="envoyer" class="secondaire">Préparer le fichier à envoyer</button>
+    <p id="msg-accueil" class="message" role="status"></p>
+    <button id="installer" class="secondaire" hidden>Installer sur ce téléphone</button>
+  </section>
+  <div id="liste"></div>
+  <p class="note">Vos enregistrements restent sur ce téléphone tant que vous n'envoyez pas le fichier. N'effacez pas les données de Chrome avant l'envoi.</p>
+</main>
+
+<main id="studio" hidden>
+  <nav>
+    <button id="retour" class="lien">Liste</button>
+    <span id="position"></span>
+  </nav>
+  <section class="phrase">
+    <p id="theme"></p>
+    <h2 id="francais"></h2>
+    <p id="contexte"></p>
+    <details id="aide"><summary>Voir une suggestion en bassa</summary><p id="bassa" lang="bas"></p></details>
+  </section>
+  <section class="commandes">
+    <p id="msg-studio" class="message" role="status"></p>
+    <div id="niveau" aria-hidden="true"><i></i></div>
+    <button id="micro"><span class="pastille"></span></button>
+    <p id="micro-texte"></p>
+    <button id="ecouter" class="secondaire">Réécouter</button>
+    <div class="paire">
+      <button id="precedent" class="secondaire">Précédente</button>
+      <button id="suivant" class="principal"></button>
+    </div>
+  </section>
+</main>
+<noscript>Cette application a besoin de JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
