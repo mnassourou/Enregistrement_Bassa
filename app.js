@@ -1,11 +1,13 @@
 import { LOT, PHRASES } from './phrases.js';
-import { lireTout, ecrire } from './stockage.js';
+import { lireTout, ecrire, effacer } from './stockage.js';
+import { installerTouches } from './saisie.js';
 import { creerZip } from './zip.js';
 
 const $ = id => document.getElementById(id);
 const DUREE_MAX_MS = 20000, DUREE_MIN_MS = 400, NIVEAU_MIN = 0.02;
 
 const prises = new Map();
+const corrections = new Map(); // id de la phrase -> texte bassa corrigé
 let courante = -1;      // index de la phrase affichée, -1 sur l'accueil
 let etat = 'repos';     // repos | demarrage | enregistre | sauvegarde
 let session = null;     // enregistrement en cours
@@ -14,6 +16,7 @@ const lecteur = new Audio();
 let urlLecture = null;
 
 const estFaite = p => prises.get(p.id)?.etat === 'enregistre';
+const texteBassa = p => corrections.get(p.id) ?? p.bassa;
 const nbFaites = () => PHRASES.filter(estFaite).length;
 
 function dire(zone, texte, alerte = false) {
@@ -45,7 +48,7 @@ function afficherAccueil() {
   $('barre').value = faites / total;
   $('continuer').hidden = faites === total;
   $('continuer').textContent = prises.size ? 'Continuer' : 'Commencer';
-  $('envoyer').hidden = faites === 0;
+  $('envoyer').hidden = faites === 0 && corrections.size === 0;
   $('envoyer').className = faites === total ? 'principal' : 'secondaire';
 
   const liste = $('liste');
@@ -62,6 +65,11 @@ function afficherAccueil() {
     const b = document.createElement('button');
     const texte = document.createElement('span'), statut = document.createElement('span');
     texte.textContent = p.fr;
+    const bassa = document.createElement('span');
+    bassa.className = 'bassa';
+    bassa.lang = 'bas';
+    bassa.textContent = texteBassa(p);
+    texte.append(bassa);
     statut.className = 'etat';
     statut.textContent = { enregistre: 'Enregistrée', passe: 'Passée' }[prises.get(p.id)?.etat] ?? 'À faire';
     b.classList.toggle('fait', estFaite(p));
@@ -79,8 +87,8 @@ function afficherPhrase() {
   $('theme').textContent = p.theme;
   $('francais').textContent = p.fr;
   $('contexte').textContent = p.contexte;
-  $('bassa').textContent = p.bassa;
-  $('aide').open = false;
+  $('bassa').textContent = texteBassa(p);
+  montrerEdition(false);
   afficherCommandes();
 }
 
@@ -89,6 +97,7 @@ function afficherCommandes() {
   const faite = estFaite(PHRASES[courante]), occupe = etat !== 'repos';
   const actif = etat === 'enregistre';
   $('studio').classList.toggle('enregistre', actif);
+  $('corriger').style.visibility = occupe ? 'hidden' : 'visible';
   $('micro').disabled = etat === 'demarrage' || etat === 'sauvegarde';
   const texte = actif ? 'Parlez, puis touchez pour arrêter'
     : etat === 'demarrage' ? 'Attendez…'
@@ -102,6 +111,46 @@ function afficherCommandes() {
   $('suivant').textContent = !faite ? 'Passer' : courante === PHRASES.length - 1 ? 'Terminer' : 'Suivante';
   $('suivant').className = faite ? 'principal' : 'secondaire';
 }
+/* ---------- Correction du texte bassa ---------- */
+function montrerEdition(ouverte) {
+  $('lecture').hidden = ouverte;
+  $('edition').hidden = !ouverte;
+  $('commandes').hidden = ouverte;
+}
+function corriger() {
+  if (etat !== 'repos') return;
+  arreterLecture();
+  dire('msg-studio', '');
+  const p = PHRASES[courante];
+  $('saisie').value = texteBassa(p);
+  $('retablir').hidden = !corrections.has(p.id);
+  montrerEdition(true);
+  $('saisie').focus();
+  $('saisie').setSelectionRange($('saisie').value.length, $('saisie').value.length);
+}
+async function validerTexte(saisie) {
+  const p = PHRASES[courante];
+  const texte = saisie.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const avant = texteBassa(p).normalize('NFC');
+  let message = '', alerte = false;
+  try {
+    if (!texte || texte === p.bassa.normalize('NFC')) {
+      await effacer('texte:' + p.id);
+      corrections.delete(p.id);
+    } else if (texte !== avant) {
+      await ecrire({ id: 'texte:' + p.id, texte, date: new Date().toISOString() });
+      corrections.set(p.id, texte);
+    }
+    if (texteBassa(p).normalize('NFC') !== avant) {
+      message = estFaite(p) ? "Texte modifié. Si votre enregistrement dit autre chose, refaites-le." : 'Texte modifié. Vous pouvez enregistrer.';
+    }
+  } catch (e) { message = messageErreur(e, "Le texte n'a pas pu être gardé. Réessayez."); alerte = true; }
+  if (PHRASES[courante] !== p) return;
+  if (!alerte) { $('bassa').textContent = texteBassa(p); montrerEdition(false); }
+  else $('commandes').hidden = false; // le message s'affiche dans cette zone
+  dire('msg-studio', message, alerte);
+}
+
 function changerEtat(e) { etat = e; afficherCommandes(); }
 
 /* ---------- Microphone ---------- */
@@ -118,14 +167,14 @@ function fermerMicro() {
   flux?.getTracks().forEach(t => t.stop());
   flux = null;
 }
-function messageErreur(e) {
+function messageErreur(e, defaut = "L'enregistrement a échoué. Réessayez.") {
   switch (e.name) {
     case 'NotAllowedError': return "Le micro est bloqué. Dans Chrome, touchez l'icône à gauche de l'adresse, puis Autorisations, et autorisez le micro.";
     case 'NotFoundError': return 'Aucun micro trouvé sur cet appareil.';
     case 'NotReadableError': return 'Le micro est utilisé par une autre application. Fermez-la, puis réessayez.';
     case 'QuotaExceededError': return "Le téléphone n'a plus assez de place. Libérez de l'espace, puis réessayez.";
     case 'NotSupportedError': return "Ce navigateur ne sait pas enregistrer. Ouvrez l'application dans Chrome.";
-    default: return "L'enregistrement a échoué. Réessayez.";
+    default: return defaut;
   }
 }
 
@@ -133,7 +182,7 @@ function messageErreur(e) {
 async function demarrer() {
   arreterLecture();
   dire('msg-studio', '');
-  const s = session = { phrase: PHRASES[courante], morceaux: [], pic: 0, abandon: false };
+  const s = session = { phrase: PHRASES[courante], texte: texteBassa(PHRASES[courante]), morceaux: [], pic: 0, abandon: false };
   changerEtat('demarrage');
   try {
     contexteAudio ??= new AudioContext();
@@ -209,7 +258,7 @@ async function terminer(s) {
     alerte = true;
   } else {
     const prise = {
-      id: s.phrase.id, etat: 'enregistre', dureeMs: s.dureeMs, pic: Number(s.pic.toFixed(3)),
+      id: s.phrase.id, etat: 'enregistre', texte: s.texte, dureeMs: s.dureeMs, pic: Number(s.pic.toFixed(3)),
       date: new Date().toISOString(), audio: new Blob(s.morceaux, { type: s.rec.mimeType }),
     };
     try {
@@ -271,16 +320,16 @@ async function envoyer() {
     const fichiers = [];
     const phrases = PHRASES.map(p => {
       const prise = prises.get(p.id);
-      const ligne = { ...p, etat: prise?.etat ?? 'a_faire' };
+      const ligne = { ...p, bassaCorrige: corrections.get(p.id) ?? null, etat: prise?.etat ?? 'a_faire' };
       if (ligne.etat === 'enregistre') {
         ligne.fichier = `audio/${p.id}.${extension(prise.audio.type)}`;
-        Object.assign(ligne, { type: prise.audio.type, dureeMs: prise.dureeMs, pic: prise.pic, date: prise.date });
+        Object.assign(ligne, { bassaEnregistre: prise.texte ?? null, type: prise.audio.type, dureeMs: prise.dureeMs, pic: prise.pic, date: prise.date });
         fichiers.push({ nom: ligne.fichier, contenu: prise.audio });
       }
       return ligne;
     });
     const maintenant = new Date();
-    const index = { format: 1, lot: LOT, exporteLe: maintenant.toISOString(), phrases };
+    const index = { format: 2, lot: LOT, exporteLe: maintenant.toISOString(), phrases };
     fichiers.unshift({ nom: 'index.json', contenu: new Blob([JSON.stringify(index, null, 2)]) });
     const zip = await creerZip(fichiers, maintenant);
     const horodatage = maintenant.toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
@@ -298,6 +347,11 @@ async function envoyer() {
 /* ---------- Branchements ---------- */
 $('micro').onclick = () => etat === 'enregistre' ? arreter() : etat === 'repos' && demarrer();
 $('ecouter').onclick = ecouter;
+installerTouches($('saisie'), $('lettres'), $('tons'));
+$('corriger').onclick = corriger;
+$('abandonner').onclick = () => { montrerEdition(false); dire('msg-studio', ''); };
+$('retablir').onclick = () => validerTexte('');
+$('edition').onsubmit = e => { e.preventDefault(); validerTexte($('saisie').value); };
 lecteur.onended = arreterLecture;
 $('suivant').onclick = suivante;
 $('precedent').onclick = () => allerA(courante - 1);
@@ -321,7 +375,12 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); invitation = 
 addEventListener('appinstalled', () => { $('installer').hidden = true; });
 $('installer').onclick = async () => { $('installer').hidden = true; await invitation?.prompt(); };
 
-try { for (const p of await lireTout()) prises.set(p.id, p); }
+try {
+  for (const p of await lireTout()) {
+    if (p.id.startsWith('texte:')) corrections.set(p.id.slice(6), p.texte);
+    else prises.set(p.id, p);
+  }
+}
 catch { setTimeout(() => dire('msg-accueil', "Impossible d'ouvrir l'espace de stockage. Quittez la navigation privée et rechargez.", true)); }
 router();
 navigator.serviceWorker?.register('sw.js').catch(e => console.warn('Hors connexion indisponible', e));

@@ -6,7 +6,7 @@ main { max-width:34rem; margin:0 auto; padding:1.25rem 1.25rem 2rem; }
 h1 { margin:0; font-size:1.75rem; line-height:1.2; color:var(--marine); }
 header p { margin:.5rem 0 0; }
 button { font:inherit; font-weight:600; min-height:3.25rem; padding:.6rem 1rem; border-radius:.75rem; border:2px solid var(--marine); cursor:pointer; touch-action:manipulation; }
-button:focus-visible, summary:focus-visible { outline:3px solid #e0a100; outline-offset:3px; }
+button:focus-visible, textarea:focus-visible { outline:3px solid #e0a100; outline-offset:3px; }
 button:disabled { opacity:.4; cursor:default; }
 .principal { background:var(--marine); color:#fff; }
 .secondaire { background:#fff; color:var(--marine); }
@@ -34,9 +34,13 @@ nav { display:flex; justify-content:space-between; align-items:center; color:var
 .phrase p { margin:0; }
 #theme, #contexte { color:var(--doux); }
 .phrase h2 { font-size:clamp(1.9rem, 9vw, 2.75rem); line-height:1.15; margin:.35rem 0 .5rem; text-wrap:balance; overflow-wrap:break-word; }
-details { margin-top:1rem; }
-summary { padding:.75rem 0; color:var(--marine); cursor:pointer; }
-#bassa { font-size:1.35rem; }
+#bassa { font-size:1.5rem; line-height:1.4; color:var(--marine); margin-top:.75rem; overflow-wrap:break-word; }
+#edition { display:grid; gap:.6rem; margin-top:.75rem; }
+#edition label { font-weight:600; }
+#saisie { font:inherit; font-size:1.5rem; line-height:1.4; width:100%; padding:.5rem .75rem; color:inherit; background:#fff; border:2px solid var(--marine); border-radius:.75rem; resize:vertical; }
+#edition .note { margin:0; }
+.touches { display:flex; gap:.4rem; }
+.touches button { flex:1; min-width:0; min-height:3rem; padding:0; font-size:1.35rem; background:#fff; color:var(--encre); border:1px solid #8b93ad; border-radius:.5rem; }
 .commandes { display:grid; gap:.75rem; justify-items:center; text-align:center; }
 .commandes > .secondaire, .paire { width:100%; }
 .paire { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
@@ -50,3 +54,4 @@ summary { padding:.75rem 0; color:var(--marine); cursor:pointer; }
 #msg-studio { display:block; min-height:1.45em; }
 @media (max-height:620px) { #micro { width:5rem; height:5rem; } .pastille { width:3.4rem; height:3.4rem; } .commandes { gap:.5rem; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+#liste .bassa { display:block; color:var(--doux); }

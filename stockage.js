@@ -1,5 +1,6 @@
 // Enregistrements conservés dans IndexedDB. Clé : id de la phrase.
-// Valeur : { id, etat:'enregistre'|'passe', audio?:Blob, dureeMs?, date }
+// Prise : { id, etat:'enregistre'|'passe', audio?:Blob, texte?, dureeMs?, date }
+// Correction du texte bassa : { id:'texte:<id de la phrase>', texte, date }
 let ouverture;
 function ouvrir() {
   ouverture ??= new Promise((ok, ko) => {
@@ -21,3 +22,4 @@ async function operation(mode, action) {
 }
 export const lireTout = () => operation('readonly', s => s.getAll());
 export const ecrire = prise => operation('readwrite', s => s.put(prise));
+export const effacer = id => operation('readwrite', s => s.delete(id));

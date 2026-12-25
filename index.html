@@ -13,7 +13,7 @@
 <main id="accueil" hidden>
   <header>
     <h1>Voix bassa</h1>
-    <p>Lisez la phrase en français, puis dites‑la en bassa comme vous la diriez à un proche.</p>
+    <p>Sous chaque phrase en français, lisez le texte en bassa. Corrigez‑le si besoin, puis prononcez‑le tel qu'il est écrit.</p>
   </header>
   <section class="avancement">
     <p id="compte"></p>
@@ -36,9 +36,24 @@
     <p id="theme"></p>
     <h2 id="francais"></h2>
     <p id="contexte"></p>
-    <details id="aide"><summary>Voir une suggestion en bassa</summary><p id="bassa" lang="bas"></p></details>
+    <div id="lecture">
+      <p id="bassa" lang="bas"></p>
+      <button id="corriger" class="lien">Corriger le texte bassa</button>
+    </div>
+    <form id="edition" hidden>
+      <label for="saisie">Texte en bassa</label>
+      <textarea id="saisie" lang="bas" rows="2" maxlength="300" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
+      <div id="lettres" class="touches" role="group" aria-label="Lettres bassa"></div>
+      <div id="tons" class="touches" role="group" aria-label="Ton de la lettre placée avant le curseur"></div>
+      <p class="note">Les tons s'appliquent à la lettre placée juste avant le curseur.</p>
+      <div class="paire">
+        <button type="button" id="abandonner" class="secondaire">Annuler</button>
+        <button type="submit" class="principal">Valider</button>
+      </div>
+      <button type="button" id="retablir" class="lien">Remettre le texte d'origine</button>
+    </form>
   </section>
-  <section class="commandes">
+  <section id="commandes" class="commandes">
     <p id="msg-studio" class="message" role="status"></p>
     <div id="niveau" aria-hidden="true"><i></i></div>
     <button id="micro"><span class="pastille"></span></button>

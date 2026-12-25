@@ -132,3 +132,61 @@ test('un micro refusé affiche la marche à suivre', async t => {
   await page.waitForFunction(() => /micro est bloqué/.test(document.querySelector('#msg-studio').textContent));
   assert.equal(await page.isEnabled('#micro'), true);
 });
+
+test('corriger le texte bassa, le retrouver après rechargement et dans l\'export', async t => {
+  const { page } = await lancer(t);
+  const photo = async n => { if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, n + '.png') }); };
+  await page.click('#continuer');
+  await attendre(page, '1 sur 40');
+  assert.equal((await page.textContent('#bassa')).normalize('NFC'), 'Kɛ́kɛ̀là lám!'.normalize('NFC'));
+  await enregistrer(page);
+  await photo('7-bassa');
+
+  // Annuler ne change rien.
+  await page.click('#corriger');
+  await page.fill('#saisie', 'xxx');
+  await page.click('#abandonner');
+  assert.equal((await page.textContent('#bassa')).normalize('NFC'), 'Kɛ́kɛ̀là lám!'.normalize('NFC'));
+
+  // Lettres et tons au clavier de l'application ; un second ton remplace le premier.
+  await page.click('#corriger');
+  await page.fill('#saisie', '');
+  await page.click('#lettres button:nth-child(1)');
+  await page.keyboard.type('a');
+  await page.click('[aria-label="Ton haut"]');
+  await page.click('[aria-label="Ton bas"]');
+  await page.click('#lettres button:nth-child(2)');
+  await page.click('[aria-label="Ton descendant"]');
+  await photo('8-edition');
+  assert.equal((await page.inputValue('#saisie')).normalize('NFC'), 'Ɓàɛ̂'.normalize('NFC'));
+  await page.click('#edition [type=submit]');
+  await page.waitForFunction(() => /refaites-le/.test(document.querySelector('#msg-studio').textContent));
+  await photo('9-corrige');
+  await enregistrer(page);
+
+  await page.click('#suivant');
+  await attendre(page, '2 sur 40');
+  await page.click('#corriger');
+  await page.fill('#saisie', 'autre');
+  await page.click('#edition [type=submit]');
+  await page.waitForSelector('#lecture:not([hidden])');
+  await page.click('#corriger');
+  await page.click('#retablir');
+  await page.waitForSelector('#lecture:not([hidden])');
+  assert.equal((await page.textContent('#bassa')).normalize('NFC'), 'Mɛ̀ ǹyégà à!'.normalize('NFC'));
+
+  await page.goto(base);
+  await page.reload();
+  assert.ok((await page.textContent('#liste li')).includes('Ɓàɛ̂'.normalize('NFC')));
+  await photo('10-liste');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#envoyer')]);
+  const zip = join(dossier, 'c.zip');
+  await dl.saveAs(zip);
+  const index = JSON.parse(execFileSync('unzip', ['-p', zip, 'index.json'], { encoding: 'utf8' }));
+  const [p1, p2] = index.phrases;
+  assert.equal(p1.bassa.normalize('NFC'), 'Kɛ́kɛ̀là lám!'.normalize('NFC'));
+  assert.equal(p1.bassaCorrige, 'Ɓàɛ̂'.normalize('NFC'));
+  assert.equal(p1.bassaEnregistre, p1.bassaCorrige);
+  assert.equal(p2.bassaCorrige, null);
+  assert.deepEqual(page.erreurs, []);
+});
