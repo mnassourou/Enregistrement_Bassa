@@ -16,15 +16,29 @@
     <p>Sous chaque phrase en français, lisez le texte en bassa. Corrigez‑le si besoin, puis prononcez‑le tel qu'il est écrit.</p>
   </header>
   <section class="avancement">
+    <p id="total"></p>
+    <p id="msg-accueil" class="message" role="status"></p>
+    <button id="installer" class="secondaire" hidden>Installer sur ce téléphone</button>
+  </section>
+  <h2 class="titre-lots">Choisissez un thème</h2>
+  <ul id="lots" class="liste"></ul>
+  <p class="note">Avancez thème par thème, à votre rythme. Envoyez le fichier à la fin de chaque thème.</p>
+  <p class="note">Vos enregistrements restent sur ce téléphone tant que vous n'envoyez pas le fichier. N'effacez pas les données de Chrome avant l'envoi.</p>
+</main>
+
+<main id="lot" hidden>
+  <nav>
+    <button id="retour-themes" class="lien">Tous les thèmes</button>
+  </nav>
+  <h1 id="titre-lot"></h1>
+  <section class="avancement">
     <p id="compte"></p>
     <progress id="barre" max="1" value="0" aria-labelledby="compte"></progress>
     <button id="continuer" class="principal"></button>
     <button id="envoyer" class="secondaire">Préparer le fichier à envoyer</button>
-    <p id="msg-accueil" class="message" role="status"></p>
-    <button id="installer" class="secondaire" hidden>Installer sur ce téléphone</button>
+    <p id="msg-lot" class="message" role="status"></p>
   </section>
-  <div id="liste"></div>
-  <p class="note">Vos enregistrements restent sur ce téléphone tant que vous n'envoyez pas le fichier. N'effacez pas les données de Chrome avant l'envoi.</p>
+  <div id="liste" class="liste"></div>
 </main>
 
 <main id="studio" hidden>
@@ -45,7 +59,7 @@
       <textarea id="saisie" lang="bas" rows="2" maxlength="300" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
       <div id="lettres" class="touches" role="group" aria-label="Lettres bassa"></div>
       <div id="tons" class="touches" role="group" aria-label="Ton de la lettre placée avant le curseur"></div>
-      <p class="note">Les tons s'appliquent à la lettre placée juste avant le curseur.</p>
+      <p class="note">Écrivez comme vous pouvez : b, e, o et n suffisent si vous ne connaissez pas ces lettres. Les tons s'appliquent à la lettre placée juste avant le curseur.</p>
       <div class="paire">
         <button type="button" id="abandonner" class="secondaire">Annuler</button>
         <button type="submit" class="principal">Valider</button>

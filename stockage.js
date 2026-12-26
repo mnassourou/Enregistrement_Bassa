@@ -1,5 +1,6 @@
 // Enregistrements conservés dans IndexedDB. Clé : id de la phrase.
 // Prise : { id, etat:'enregistre'|'passe', audio?:Blob, texte?, dureeMs?, date }
+// Repère d'envoi : { id:'export:<id du lot>', date }
 // Correction du texte bassa : { id:'texte:<id de la phrase>', texte, date }
 let ouverture;
 function ouvrir() {

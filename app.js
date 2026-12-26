@@ -1,4 +1,4 @@
-import { LOT, PHRASES } from './phrases.js';
+import { LOTS } from './phrases.js';
 import { lireTout, ecrire, effacer } from './stockage.js';
 import { installerTouches } from './saisie.js';
 import { creerZip } from './zip.js';
@@ -7,83 +7,124 @@ const $ = id => document.getElementById(id);
 const DUREE_MAX_MS = 20000, DUREE_MIN_MS = 400, NIVEAU_MIN = 0.02;
 
 const prises = new Map();
-const corrections = new Map(); // id de la phrase -> texte bassa corrigé
-let courante = -1;      // index de la phrase affichée, -1 sur l'accueil
+const corrections = new Map(); // id de la phrase -> { texte bassa corrigé, date }
+const exports = new Map();     // id du lot -> date du dernier fichier préparé
+let lot = null;         // lot affiché, null sur l'accueil
+let courante = -1;      // index de la phrase affichée dans le lot, -1 hors du studio
 let etat = 'repos';     // repos | demarrage | enregistre | sauvegarde
 let session = null;     // enregistrement en cours
 let flux = null, contexteAudio = null;
 const lecteur = new Audio();
 let urlLecture = null;
 
-const estFaite = p => prises.get(p.id)?.etat === 'enregistre';
-const texteBassa = p => corrections.get(p.id) ?? p.bassa;
-const nbFaites = () => PHRASES.filter(estFaite).length;
+/** Prise plus ancienne que la date à laquelle on a demandé de la refaire. */
+const estPerimee = p => !!p.refaireAvant && prises.get(p.id)?.etat === 'enregistre' && prises.get(p.id).date < p.refaireAvant;
+const estFaite = p => prises.get(p.id)?.etat === 'enregistre' && !estPerimee(p);
+const texteBassa = p => corrections.get(p.id)?.texte ?? p.bassa;
+const nbFaites = l => l.phrases.filter(estFaite).length;
+const phrase = () => lot?.phrases[courante];
 
 function dire(zone, texte, alerte = false) {
   $(zone).textContent = texte;
   $(zone).classList.toggle('alerte', alerte);
 }
 
-/* ---------- Navigation : #1 à #40, pour que le bouton retour d'Android fonctionne ---------- */
-function allerA(i) { location.hash = i < 0 ? '' : String(i + 1); }
+/* ---------- Navigation : #lot, #lot/3, pour que le bouton retour d'Android fonctionne ---------- */
+const adresse = (l, i = -1) => l ? (i < 0 ? l.id : `${l.id}/${i + 1}`) : '';
+function allerA(l, i) { location.hash = adresse(l, i); }
 function router() {
   annuler();
   arreterLecture();
-  const n = Number(location.hash.slice(1));
-  courante = Number.isInteger(n) && n >= 1 && n <= PHRASES.length ? n - 1 : -1;
-  $('accueil').hidden = courante >= 0;
-  $('studio').hidden = courante < 0;
-  dire('msg-studio', '');
-  dire('msg-accueil', '');
-  if (courante < 0) { fermerMicro(); afficherAccueil(); } else afficherPhrase();
+  const [idLot, numero] = location.hash.slice(1).split('/');
+  lot = LOTS.find(l => l.id === idLot) ?? null;
+  const n = Number(numero);
+  courante = lot && Number.isInteger(n) && n >= 1 && n <= lot.phrases.length ? n - 1 : -1;
+  for (const zone of ['msg-studio', 'msg-lot', 'msg-accueil']) dire(zone, '');
+  if (courante < 0) fermerMicro();
+  afficher();
   scrollTo(0, 0);
 }
 
 /* ---------- Affichage ---------- */
+function afficher() {
+  $('accueil').hidden = !!lot;
+  $('lot').hidden = !lot || courante >= 0;
+  $('studio').hidden = courante < 0;
+  if (!lot) afficherAccueil();
+  else if (courante < 0) afficherLot();
+  else afficherPhrase();
+}
+
+function ligne(fr, detail, etatTexte, fait, action) {
+  const li = document.createElement('li'), b = document.createElement('button');
+  const texte = document.createElement('span'), statut = document.createElement('span');
+  texte.textContent = fr;
+  if (detail) texte.append(detail);
+  statut.className = 'etat';
+  statut.textContent = etatTexte;
+  b.classList.toggle('fait', fait);
+  b.append(texte, statut);
+  b.onclick = action;
+  li.append(b);
+  return li;
+}
+
+/** Vrai si une prise ou une correction du lot est plus récente que son dernier export. */
+function resteAEnvoyer(l) {
+  const envoi = exports.get(l.id) ?? '';
+  return l.phrases.some(p => (estFaite(p) && prises.get(p.id).date > envoi) || (corrections.get(p.id)?.date ?? '') > envoi);
+}
+function etatLot(l) {
+  const faites = nbFaites(l), total = l.phrases.length;
+  if (!faites) return `${total} phrases`;
+  if (faites < total) return `${faites} sur ${total}`;
+  return resteAEnvoyer(l) ? 'À envoyer' : 'Fichier préparé';
+}
+
 function afficherAccueil() {
-  const faites = nbFaites(), total = PHRASES.length;
-  $('compte').textContent = faites === total
-    ? `Les ${total} phrases sont enregistrées. Il reste à envoyer le fichier.`
-    : `${faites} phrase${faites > 1 ? 's' : ''} enregistrée${faites > 1 ? 's' : ''} sur ${total}`;
+  const faites = LOTS.reduce((n, l) => n + nbFaites(l), 0), total = LOTS.reduce((n, l) => n + l.phrases.length, 0);
+  $('total').textContent = `${accorder(faites)} sur ${total}`;
+  $('lots').replaceChildren(...LOTS.map(l =>
+    ligne(l.titre, null, etatLot(l), nbFaites(l) === l.phrases.length, () => allerA(l))));
+}
+const accorder = n => `${n} phrase${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''}`;
+
+function afficherLot() {
+  const faites = nbFaites(lot), total = lot.phrases.length, corrige = lot.phrases.some(p => corrections.has(p.id));
+  $('titre-lot').textContent = lot.titre;
+  $('compte').textContent = faites < total ? `${accorder(faites)} sur ${total}`
+    : `Les ${total} phrases sont enregistrées.` + (resteAEnvoyer(lot) ? ' Il reste à envoyer le fichier.' : ' Le fichier a été préparé.');
   $('barre').value = faites / total;
   $('continuer').hidden = faites === total;
-  $('continuer').textContent = prises.size ? 'Continuer' : 'Commencer';
-  $('envoyer').hidden = faites === 0 && corrections.size === 0;
+  $('continuer').textContent = lot.phrases.some(p => prises.has(p.id)) ? 'Continuer' : 'Commencer';
+  $('envoyer').hidden = !faites && !corrige;
   $('envoyer').className = faites === total ? 'principal' : 'secondaire';
 
   const liste = $('liste');
   liste.replaceChildren();
-  let theme, ul;
-  PHRASES.forEach((p, i) => {
-    if (p.theme !== theme) {
-      theme = p.theme;
-      const h = document.createElement('h2');
-      h.textContent = theme;
+  let theme = lot.titre, ul = null;
+  lot.phrases.forEach((p, i) => {
+    if (p.theme !== theme || !ul) {
+      if (p.theme !== theme) {
+        const h = document.createElement('h2');
+        h.textContent = theme = p.theme;
+        liste.append(h);
+      }
       ul = document.createElement('ul');
-      liste.append(h, ul);
+      liste.append(ul);
     }
-    const b = document.createElement('button');
-    const texte = document.createElement('span'), statut = document.createElement('span');
-    texte.textContent = p.fr;
     const bassa = document.createElement('span');
     bassa.className = 'bassa';
     bassa.lang = 'bas';
     bassa.textContent = texteBassa(p);
-    texte.append(bassa);
-    statut.className = 'etat';
-    statut.textContent = { enregistre: 'Enregistrée', passe: 'Passée' }[prises.get(p.id)?.etat] ?? 'À faire';
-    b.classList.toggle('fait', estFaite(p));
-    b.append(texte, statut);
-    b.onclick = () => allerA(i);
-    const li = document.createElement('li');
-    li.append(b);
-    ul.append(li);
+    const etatTexte = estPerimee(p) ? 'À refaire' : { enregistre: 'Enregistrée', passe: 'Passée' }[prises.get(p.id)?.etat] ?? 'À faire';
+    ul.append(ligne(p.fr, bassa, etatTexte, estFaite(p), () => allerA(lot, i)));
   });
 }
 
 function afficherPhrase() {
-  const p = PHRASES[courante];
-  $('position').textContent = `${courante + 1} sur ${PHRASES.length}`;
+  const p = phrase();
+  $('position').textContent = `${courante + 1} sur ${lot.phrases.length}`;
   $('theme').textContent = p.theme;
   $('francais').textContent = p.fr;
   $('contexte').textContent = p.contexte;
@@ -94,7 +135,7 @@ function afficherPhrase() {
 
 function afficherCommandes() {
   if (courante < 0) return;
-  const faite = estFaite(PHRASES[courante]), occupe = etat !== 'repos';
+  const faite = estFaite(phrase()), occupe = etat !== 'repos';
   const actif = etat === 'enregistre';
   $('studio').classList.toggle('enregistre', actif);
   $('corriger').style.visibility = occupe ? 'hidden' : 'visible';
@@ -108,7 +149,7 @@ function afficherCommandes() {
   $('ecouter').disabled = occupe;
   $('precedent').disabled = occupe || courante === 0;
   $('suivant').disabled = occupe;
-  $('suivant').textContent = !faite ? 'Passer' : courante === PHRASES.length - 1 ? 'Terminer' : 'Suivante';
+  $('suivant').textContent = !faite ? 'Passer' : courante === lot.phrases.length - 1 ? 'Terminer' : 'Suivante';
   $('suivant').className = faite ? 'principal' : 'secondaire';
 }
 /* ---------- Correction du texte bassa ---------- */
@@ -121,7 +162,7 @@ function corriger() {
   if (etat !== 'repos') return;
   arreterLecture();
   dire('msg-studio', '');
-  const p = PHRASES[courante];
+  const p = phrase();
   $('saisie').value = texteBassa(p);
   $('retablir').hidden = !corrections.has(p.id);
   montrerEdition(true);
@@ -129,7 +170,7 @@ function corriger() {
   $('saisie').setSelectionRange($('saisie').value.length, $('saisie').value.length);
 }
 async function validerTexte(saisie) {
-  const p = PHRASES[courante];
+  const p = phrase();
   const texte = saisie.normalize('NFC').replace(/\s+/g, ' ').trim();
   const avant = texteBassa(p).normalize('NFC');
   let message = '', alerte = false;
@@ -138,14 +179,15 @@ async function validerTexte(saisie) {
       await effacer('texte:' + p.id);
       corrections.delete(p.id);
     } else if (texte !== avant) {
-      await ecrire({ id: 'texte:' + p.id, texte, date: new Date().toISOString() });
-      corrections.set(p.id, texte);
+      const correction = { id: 'texte:' + p.id, texte, date: new Date().toISOString() };
+      await ecrire(correction);
+      corrections.set(p.id, correction);
     }
     if (texteBassa(p).normalize('NFC') !== avant) {
       message = estFaite(p) ? "Texte modifié. Si votre enregistrement dit autre chose, refaites-le." : 'Texte modifié. Vous pouvez enregistrer.';
     }
   } catch (e) { message = messageErreur(e, "Le texte n'a pas pu être gardé. Réessayez."); alerte = true; }
-  if (PHRASES[courante] !== p) return;
+  if (phrase() !== p) return;
   if (!alerte) { $('bassa').textContent = texteBassa(p); montrerEdition(false); }
   else $('commandes').hidden = false; // le message s'affiche dans cette zone
   dire('msg-studio', message, alerte);
@@ -182,7 +224,7 @@ function messageErreur(e, defaut = "L'enregistrement a échoué. Réessayez.") {
 async function demarrer() {
   arreterLecture();
   dire('msg-studio', '');
-  const s = session = { phrase: PHRASES[courante], texte: texteBassa(PHRASES[courante]), morceaux: [], pic: 0, abandon: false };
+  const s = session = { phrase: phrase(), texte: texteBassa(phrase()), morceaux: [], pic: 0, abandon: false };
   changerEtat('demarrage');
   try {
     contexteAudio ??= new AudioContext();
@@ -276,8 +318,8 @@ async function terminer(s) {
   }
   if (session === s) session = null;
   changerEtat('repos');
-  if (courante < 0) afficherAccueil();
-  else if (PHRASES[courante] === s.phrase) dire('msg-studio', texte, alerte);
+  if (courante < 0) afficher();
+  else if (phrase() === s.phrase) dire('msg-studio', texte, alerte);
 }
 
 /* ---------- Réécoute ---------- */
@@ -289,7 +331,7 @@ function arreterLecture() {
 }
 async function ecouter() {
   if (urlLecture) return arreterLecture();
-  urlLecture = URL.createObjectURL(prises.get(PHRASES[courante].id).audio);
+  urlLecture = URL.createObjectURL(prises.get(phrase().id).audio);
   lecteur.src = urlLecture;
   $('ecouter').textContent = 'Arrêter';
   try { await lecteur.play(); } catch (e) {
@@ -300,13 +342,13 @@ async function ecouter() {
 }
 
 async function suivante() {
-  const p = PHRASES[courante];
+  const p = phrase();
   if (!prises.has(p.id)) {
     const prise = { id: p.id, etat: 'passe', date: new Date().toISOString() };
     try { await ecrire(prise); prises.set(p.id, prise); }
     catch (e) { return dire('msg-studio', messageErreur(e), true); }
   }
-  allerA(courante === PHRASES.length - 1 ? -1 : courante + 1);
+  allerA(lot, courante === lot.phrases.length - 1 ? -1 : courante + 1);
 }
 
 /* ---------- Export ---------- */
@@ -314,13 +356,14 @@ function extension(type) {
   return type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
 }
 async function envoyer() {
+  const l = lot;
   $('envoyer').disabled = true;
-  dire('msg-accueil', 'Préparation du fichier…');
+  dire('msg-lot', 'Préparation du fichier…');
   try {
     const fichiers = [];
-    const phrases = PHRASES.map(p => {
-      const prise = prises.get(p.id);
-      const ligne = { ...p, bassaCorrige: corrections.get(p.id) ?? null, etat: prise?.etat ?? 'a_faire' };
+    const phrases = l.phrases.map(({ refaireAvant, ...p }) => {
+      const prise = estPerimee({ ...p, refaireAvant }) ? undefined : prises.get(p.id);
+      const ligne = { ...p, bassaCorrige: corrections.get(p.id)?.texte ?? null, etat: prise?.etat ?? 'a_faire' };
       if (ligne.etat === 'enregistre') {
         ligne.fichier = `audio/${p.id}.${extension(prise.audio.type)}`;
         Object.assign(ligne, { bassaEnregistre: prise.texte ?? null, type: prise.audio.type, dureeMs: prise.dureeMs, pic: prise.pic, date: prise.date });
@@ -329,18 +372,21 @@ async function envoyer() {
       return ligne;
     });
     const maintenant = new Date();
-    const index = { format: 2, lot: LOT, exporteLe: maintenant.toISOString(), phrases };
+    const index = { format: 2, lot: l.id, exporteLe: maintenant.toISOString(), phrases };
     fichiers.unshift({ nom: 'index.json', contenu: new Blob([JSON.stringify(index, null, 2)]) });
     const zip = await creerZip(fichiers, maintenant);
     const horodatage = maintenant.toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-    const nom = `voix-bassa-${LOT}-${horodatage}.zip`;
+    const nom = `voix-bassa-${l.id}-${horodatage}.zip`;
     const url = URL.createObjectURL(zip);
     const a = Object.assign(document.createElement('a'), { href: url, download: nom });
     a.click();
+    const envoi = { id: 'export:' + l.id, date: maintenant.toISOString() };
+    await ecrire(envoi).then(() => exports.set(l.id, envoi.date), () => {}); // simple repère : son échec ne gêne pas l'envoi
+    if (lot === l && courante < 0) afficherLot();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    dire('msg-accueil', `Le fichier ${nom} est dans vos Téléchargements. Dans WhatsApp, touchez le trombone, puis Document, et choisissez-le.`);
+    dire('msg-lot', `Le fichier ${nom} est dans vos Téléchargements. Dans WhatsApp, touchez le trombone, puis Document, et choisissez-le.`);
   } catch {
-    dire('msg-accueil', "Le fichier n'a pas pu être créé. Vos enregistrements sont intacts, réessayez.", true);
+    dire('msg-lot', "Le fichier n'a pas pu être créé. Vos enregistrements sont intacts, réessayez.", true);
   } finally { $('envoyer').disabled = false; }
 }
 
@@ -354,12 +400,13 @@ $('retablir').onclick = () => validerTexte('');
 $('edition').onsubmit = e => { e.preventDefault(); validerTexte($('saisie').value); };
 lecteur.onended = arreterLecture;
 $('suivant').onclick = suivante;
-$('precedent').onclick = () => allerA(courante - 1);
-$('retour').onclick = () => allerA(-1);
+$('precedent').onclick = () => allerA(lot, courante - 1);
+$('retour').onclick = () => allerA(lot);
+$('retour-themes').onclick = () => allerA(null);
 $('envoyer').onclick = envoyer;
 $('continuer').onclick = () => {
-  const jamaisVue = PHRASES.findIndex(p => !prises.has(p.id));
-  allerA(jamaisVue >= 0 ? jamaisVue : PHRASES.findIndex(p => !estFaite(p)));
+  const jamaisVue = lot.phrases.findIndex(p => !prises.has(p.id));
+  allerA(lot, jamaisVue >= 0 ? jamaisVue : lot.phrases.findIndex(p => !estFaite(p)));
 };
 addEventListener('hashchange', router);
 document.addEventListener('visibilitychange', () => {
@@ -377,7 +424,8 @@ $('installer').onclick = async () => { $('installer').hidden = true; await invit
 
 try {
   for (const p of await lireTout()) {
-    if (p.id.startsWith('texte:')) corrections.set(p.id.slice(6), p.texte);
+    if (p.id.startsWith('texte:')) corrections.set(p.id.slice(6), p);
+    else if (p.id.startsWith('export:')) exports.set(p.id.slice(7), p.date);
     else prises.set(p.id, p);
   }
 }

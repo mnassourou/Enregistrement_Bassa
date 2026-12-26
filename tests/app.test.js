@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const racine = new URL('..', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-let serveur, base, dossier;
+let serveur, base, pilote, dossier;
 
 before(async () => {
   dossier = await mkdtemp(join(tmpdir(), 'voix-'));
@@ -24,6 +24,7 @@ before(async () => {
   });
   await new Promise(r => serveur.listen(0, r));
   base = `http://localhost:${serveur.address().port}/voix-bassa/`;
+  pilote = base + '#pilote-1';
 });
 after(() => serveur.close());
 
@@ -35,7 +36,7 @@ async function lancer(t, args = [], micro = '--use-fake-ui-for-media-stream') {
   page.setDefaultTimeout(8000);
   page.erreurs = [];
   page.on('pageerror', e => page.erreurs.push(String(e)));
-  await page.goto(base);
+  await page.goto(pilote);
   return { ctx, page };
 }
 async function enregistrer(page, ms = 1500) {
@@ -89,7 +90,7 @@ test('enregistrer, réécouter, refaire, passer, reprendre hors connexion, expor
   await page.evaluate(() => navigator.serviceWorker.ready);
   await ctx.setOffline(true);
   await new Promise(r => { serveur.closeAllConnections(); r(); });
-  await page.goto(base);
+  await page.goto(pilote);
   await page.reload();
   assert.match(await page.textContent('#compte'), /^2 phrases enregistrées sur 40/);
   await photo('5-liste');
@@ -175,7 +176,7 @@ test('corriger le texte bassa, le retrouver après rechargement et dans l\'expor
   await page.waitForSelector('#lecture:not([hidden])');
   assert.equal((await page.textContent('#bassa')).normalize('NFC'), 'Mɛ̀ ǹyégà à!'.normalize('NFC'));
 
-  await page.goto(base);
+  await page.goto(pilote);
   await page.reload();
   assert.ok((await page.textContent('#liste li')).includes('Ɓàɛ̂'.normalize('NFC')));
   await photo('10-liste');
@@ -189,4 +190,66 @@ test('corriger le texte bassa, le retrouver après rechargement et dans l\'expor
   assert.equal(p1.bassaEnregistre, p1.bassaCorrige);
   assert.equal(p2.bassaCorrige, null);
   assert.deepEqual(page.erreurs, []);
+});
+
+test('mise à jour : prises du pilote gardées, « Un homme » à refaire, un fichier par thème', async t => {
+  const { page } = await lancer(t);
+  const photo = async n => { if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, n + '.png') }); };
+  // Données telles que la version 2 les a laissées sur le téléphone : 40 prises du 25 décembre.
+  await page.evaluate(async () => {
+    const { LOTS } = await import('./phrases.js');
+    const db = await new Promise(ok => { const r = indexedDB.open('voix-bassa', 1); r.onsuccess = () => ok(r.result); });
+    const tx = db.transaction('prises', 'readwrite'), s = tx.objectStore('prises');
+    for (const p of LOTS[0].phrases) s.put({ id: p.id, etat: 'enregistre', texte: p.bassa, dureeMs: 1000, pic: 0.5, date: '2026-12-25T21:00:00.000Z', audio: new Blob(['ancien'], { type: 'audio/webm;codecs=opus' }) });
+    s.put({ id: 'texte:p001', texte: 'Ngan', date: '2026-12-25T21:00:00.000Z' });
+    await new Promise(ok => { tx.oncomplete = ok; });
+  });
+  await page.goto(base);
+  await page.reload();
+  assert.equal(await page.textContent('#total'), '39 phrases enregistrées sur 460');
+  await photo('11-themes');
+  await page.click('#lots li:nth-child(1) button');
+  await page.waitForSelector('#lot:not([hidden])');
+  assert.equal(await page.locator('#liste .etat', { hasText: 'À refaire' }).count(), 1);
+  assert.match(await page.textContent('#liste'), /Ngan/);
+  await page.click('#continuer');
+  await page.waitForSelector('#studio:not([hidden])');
+  assert.equal(await page.textContent('#francais'), 'Un homme');
+  await photo('12-refaire');
+  await enregistrer(page);
+  await page.click('#retour');
+  await page.waitForSelector('#lot:not([hidden])');
+  assert.match(await page.textContent('#compte'), /Il reste à envoyer/);
+  const exporter = async nom => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#envoyer')]);
+    await dl.saveAs(join(dossier, nom));
+    return [dl.suggestedFilename(), JSON.parse(execFileSync('unzip', ['-p', join(dossier, nom), 'index.json'], { encoding: 'utf8' }))];
+  };
+  const [, un] = await exporter('u.zip');
+  assert.ok(un.phrases.every(p => p.etat === 'enregistre' && !('refaireAvant' in p)));
+  assert.equal(un.phrases.find(p => p.id === 'p001').bassaCorrige, 'Ngan');
+  await page.waitForFunction(() => /a été préparé/.test(document.querySelector('#compte').textContent));
+  await page.click('#retour-themes');
+  await page.waitForSelector('#accueil:not([hidden])');
+  assert.equal(await page.textContent('#lots li:nth-child(1) .etat'), 'Fichier préparé');
+
+  await page.click('#lots li:nth-child(2) button');
+  await page.click('#continuer');
+  await attendre(page, '1 sur 40');
+  await enregistrer(page);
+  await page.click('#retour');
+  await page.waitForSelector('#lot:not([hidden])');
+  await photo('13-theme');
+  const [nom, deux] = await exporter('d.zip');
+  assert.match(nom, /^voix-bassa-corps-/);
+  assert.equal(deux.lot, 'corps');
+  assert.equal(deux.phrases[0].etat, 'enregistre');
+  assert.deepEqual(page.erreurs, []);
+});
+
+test('les identifiants sont uniques et acceptés par l\'import', async () => {
+  const { LOTS } = await import('../phrases.js');
+  const ids = LOTS.flatMap(l => l.phrases.map(p => p.id));
+  assert.equal(new Set(ids).size, 460);
+  assert.ok(ids.every(i => /^p\d{3,}$/.test(i)));
 });
