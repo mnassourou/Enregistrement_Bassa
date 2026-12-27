@@ -260,15 +260,25 @@ test('conjugaison : la mention « à vérifier » suit les phrases construites, 
   await page.goto(base + '#pilote-1/1');
   await page.waitForSelector('#studio:not([hidden])');
   assert.equal(await page.isVisible('#a-verifier'), false, 'pas de mention sur une phrase du fichier source');
+  // Prises faites dans les anciens thèmes, avant un premier export du thème de conjugaison.
+  await page.evaluate(async () => {
+    const db = await new Promise(ok => { const r = indexedDB.open('voix-bassa', 1); r.onsuccess = () => ok(r.result); });
+    const tx = db.transaction('prises', 'readwrite'), s = tx.objectStore('prises');
+    for (const id of ['p154', 'p155']) s.put({ id, etat: 'enregistre', texte: 'x', dureeMs: 1000, pic: 0.5, date: '2026-12-27T10:00:00.000Z', audio: new Blob(['ancien'], { type: 'audio/webm;codecs=opus' }) });
+    s.put({ id: 'export:conjugaison-1', date: '2026-12-27T15:30:22.135Z' });
+    await new Promise(ok => { tx.oncomplete = ok; });
+  });
   await page.goto(base + '#conjugaison-1');
+  await page.reload();
   await page.waitForSelector('#lot:not([hidden])');
   if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, '14-conjugaison.png'), fullPage: true });
   await page.click('#continuer');
-  await attendre(page, '1 sur 26');
+  await attendre(page, '3 sur 35'); // les deux premières ont été enregistrées dans un autre thème
   assert.equal(await page.isVisible('#a-verifier'), true);
   await enregistrer(page);
-  await page.goto(base + '#conjugaison-1/12');
-  await attendre(page, '12 sur 26');
+  await page.goto(base + '#conjugaison-1/19');
+  await attendre(page, '19 sur 35');
+  assert.equal(await page.isVisible('#a-verifier'), true);
   if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, '15-a-verifier.png') });
   // Le bouton du bas doit rester accessible sur un petit téléphone, au besoin en faisant défiler.
   await page.locator('#suivant').scrollIntoViewIfNeeded();
@@ -279,7 +289,23 @@ test('conjugaison : la mention « à vérifier » suit les phrases construites, 
   await dl.saveAs(join(dossier, 'j.zip'));
   const index = JSON.parse(execFileSync('unzip', ['-p', join(dossier, 'j.zip'), 'index.json'], { encoding: 'utf8' }));
   assert.equal(index.lot, 'conjugaison-1');
-  assert.equal(index.phrases[0].fichier, 'audio/p2014.webm');
-  assert.ok(index.phrases.every(p => p.aVerifier));
+  assert.deepEqual(index.phrases.slice(0, 3).map(p => p.fichier), ['audio/p154.webm', 'audio/p155.webm', 'audio/p2014.webm']);
+  assert.equal(index.phrases.filter(p => p.aVerifier).length, 26);
+  assert.ok(index.phrases.every(p => !('deplaceeLe' in p)));
   assert.deepEqual(page.erreurs, []);
+});
+
+test('une phrase déplacée, déjà enregistrée, reste à envoyer après un ancien export', async t => {
+  const { page } = await lancer(t);
+  await page.evaluate(async () => {
+    const { LOTS } = await import('./phrases.js');
+    const db = await new Promise(ok => { const r = indexedDB.open('voix-bassa', 1); r.onsuccess = () => ok(r.result); });
+    const tx = db.transaction('prises', 'readwrite'), s = tx.objectStore('prises');
+    for (const p of LOTS.find(l => l.id === 'conjugaison-1').phrases) s.put({ id: p.id, etat: 'enregistre', texte: p.bassa, dureeMs: 1000, pic: 0.5, date: '2026-12-27T10:00:00.000Z', audio: new Blob(['ancien'], { type: 'audio/webm;codecs=opus' }) });
+    s.put({ id: 'export:conjugaison-1', date: '2026-12-27T15:30:22.135Z' });
+    await new Promise(ok => { tx.oncomplete = ok; });
+  });
+  await page.goto(base);
+  await page.reload();
+  assert.equal(await page.textContent('#lots li:nth-child(2) .etat'), 'À envoyer');
 });

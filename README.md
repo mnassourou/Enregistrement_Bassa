@@ -1,8 +1,8 @@
 # Voix bassa
 
 Application web installable pour qu'un locuteur du bassa enregistre des phrases, même sans connexion.
-486 phrases en 12 thèmes : le pilote (40 phrases), 10 thèmes tirés du même fichier sans les doublons, et 26 phrases conjuguées (`conjugaison-1`).
-Les phrases conjuguées sont construites : `aVerifier` affiche une demande de vérification sous le texte bassa.
+486 phrases en 12 thèmes : le pilote (40 phrases), 10 thèmes tirés du même fichier sans les doublons, et 35 phrases conjuguées sur 6 verbes (`conjugaison-1`), dont 9 reprises de ces thèmes.
+Les 26 autres sont construites : `aVerifier` affiche une demande de vérification sous le texte bassa.
 
 ## Utilisation (Android)
 

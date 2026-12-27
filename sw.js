@@ -1,5 +1,5 @@
 // Changer VERSION à chaque mise à jour : sinon les téléphones gardent l'ancienne copie.
-const VERSION = 'voix-bassa-4';
+const VERSION = 'voix-bassa-5';
 const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'phrases.js', 'stockage.js', 'zip.js', 'saisie.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
