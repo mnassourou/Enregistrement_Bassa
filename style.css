@@ -35,6 +35,7 @@ nav { display:flex; justify-content:space-between; align-items:center; color:var
 #theme, #contexte { color:var(--doux); }
 .phrase h2 { font-size:clamp(1.9rem, 9vw, 2.75rem); line-height:1.15; margin:.35rem 0 .5rem; text-wrap:balance; overflow-wrap:break-word; }
 #bassa { font-size:1.5rem; line-height:1.4; color:var(--marine); margin-top:.75rem; overflow-wrap:break-word; }
+#a-verifier { font-size:.95rem; margin-top:.25rem; }
 #edition { display:grid; gap:.6rem; margin-top:.75rem; }
 #edition label { font-weight:600; }
 #saisie { font:inherit; font-size:1.5rem; line-height:1.4; width:100%; padding:.5rem .75rem; color:inherit; background:#fff; border:2px solid var(--marine); border-radius:.75rem; resize:vertical; }

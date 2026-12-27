@@ -206,7 +206,7 @@ test('mise à jour : prises du pilote gardées, « Un homme » à refaire, un fi
   });
   await page.goto(base);
   await page.reload();
-  assert.equal(await page.textContent('#total'), '39 phrases enregistrées sur 460');
+  assert.equal(await page.textContent('#total'), '39 phrases enregistrées sur 486');
   await photo('11-themes');
   await page.click('#lots li:nth-child(1) button');
   await page.waitForSelector('#lot:not([hidden])');
@@ -233,7 +233,7 @@ test('mise à jour : prises du pilote gardées, « Un homme » à refaire, un fi
   await page.waitForSelector('#accueil:not([hidden])');
   assert.equal(await page.textContent('#lots li:nth-child(1) .etat'), 'Fichier préparé');
 
-  await page.click('#lots li:nth-child(2) button');
+  await page.click('#lots li:nth-child(3) button');
   await page.click('#continuer');
   await attendre(page, '1 sur 40');
   await enregistrer(page);
@@ -250,6 +250,36 @@ test('mise à jour : prises du pilote gardées, « Un homme » à refaire, un fi
 test('les identifiants sont uniques et acceptés par l\'import', async () => {
   const { LOTS } = await import('../phrases.js');
   const ids = LOTS.flatMap(l => l.phrases.map(p => p.id));
-  assert.equal(new Set(ids).size, 460);
+  assert.equal(new Set(ids).size, 486);
   assert.ok(ids.every(i => /^p\d{3,}$/.test(i)));
+});
+
+test('conjugaison : la mention « à vérifier » suit les phrases construites, jusque dans l\'export', async t => {
+  const { page } = await lancer(t);
+  assert.equal(await page.isVisible('#a-verifier'), false);
+  await page.goto(base + '#pilote-1/1');
+  await page.waitForSelector('#studio:not([hidden])');
+  assert.equal(await page.isVisible('#a-verifier'), false, 'pas de mention sur une phrase du fichier source');
+  await page.goto(base + '#conjugaison-1');
+  await page.waitForSelector('#lot:not([hidden])');
+  if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, '14-conjugaison.png'), fullPage: true });
+  await page.click('#continuer');
+  await attendre(page, '1 sur 26');
+  assert.equal(await page.isVisible('#a-verifier'), true);
+  await enregistrer(page);
+  await page.goto(base + '#conjugaison-1/12');
+  await attendre(page, '12 sur 26');
+  if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, '15-a-verifier.png') });
+  // Le bouton du bas doit rester accessible sur un petit téléphone, au besoin en faisant défiler.
+  await page.locator('#suivant').scrollIntoViewIfNeeded();
+  assert.equal(await page.isVisible('#suivant'), true);
+  await page.goto(base + '#conjugaison-1');
+  await page.waitForSelector('#lot:not([hidden])');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#envoyer')]);
+  await dl.saveAs(join(dossier, 'j.zip'));
+  const index = JSON.parse(execFileSync('unzip', ['-p', join(dossier, 'j.zip'), 'index.json'], { encoding: 'utf8' }));
+  assert.equal(index.lot, 'conjugaison-1');
+  assert.equal(index.phrases[0].fichier, 'audio/p2014.webm');
+  assert.ok(index.phrases.every(p => p.aVerifier));
+  assert.deepEqual(page.erreurs, []);
 });
