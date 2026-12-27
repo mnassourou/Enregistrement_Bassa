@@ -72,7 +72,7 @@ function ligne(fr, detail, etatTexte, fait, action) {
 /** Vrai si une prise ou une correction du lot est plus récente que son dernier export. */
 function resteAEnvoyer(l) {
   const envoi = exports.get(l.id) ?? '';
-  return l.phrases.some(p => (estFaite(p) && prises.get(p.id).date > envoi) || (corrections.get(p.id)?.date ?? '') > envoi);
+  return l.phrases.some(p => (estFaite(p) && (prises.get(p.id).date > envoi || p.deplaceeLe > envoi)) || (corrections.get(p.id)?.date ?? '') > envoi);
 }
 function etatLot(l) {
   const faites = nbFaites(l), total = l.phrases.length;
@@ -362,7 +362,7 @@ async function envoyer() {
   dire('msg-lot', 'Préparation du fichier…');
   try {
     const fichiers = [];
-    const phrases = l.phrases.map(({ refaireAvant, ...p }) => {
+    const phrases = l.phrases.map(({ refaireAvant, deplaceeLe, ...p }) => {
       const prise = estPerimee({ ...p, refaireAvant }) ? undefined : prises.get(p.id);
       const ligne = { ...p, bassaCorrige: corrections.get(p.id)?.texte ?? null, etat: prise?.etat ?? 'a_faire' };
       if (ligne.etat === 'enregistre') {
