@@ -36,10 +36,11 @@ nav { display:flex; justify-content:space-between; align-items:center; color:var
 .phrase h2 { font-size:clamp(1.9rem, 9vw, 2.75rem); line-height:1.15; margin:.35rem 0 .5rem; text-wrap:balance; overflow-wrap:break-word; }
 #bassa { font-size:1.5rem; line-height:1.4; color:var(--marine); margin-top:.75rem; overflow-wrap:break-word; }
 #a-verifier { font-size:.95rem; margin-top:.25rem; }
-#edition { display:grid; gap:.6rem; margin-top:.75rem; }
-#edition label { font-weight:600; }
-#saisie { font:inherit; font-size:1.5rem; line-height:1.4; width:100%; padding:.5rem .75rem; color:inherit; background:#fff; border:2px solid var(--marine); border-radius:.75rem; resize:vertical; }
-#edition .note { margin:0; }
+.formulaire { display:grid; gap:.6rem; margin-top:.75rem; }
+.formulaire label { font-weight:600; }
+.formulaire textarea { font:inherit; font-size:1.2rem; line-height:1.4; width:100%; padding:.5rem .75rem; color:inherit; background:#fff; border:2px solid var(--marine); border-radius:.75rem; resize:vertical; }
+.saisie-bassa.saisie-bassa { font-size:1.5rem; }
+.formulaire .note { margin:0; }
 .touches { display:flex; gap:.4rem; }
 .touches button { flex:1; min-width:0; min-height:3rem; padding:0; font-size:1.35rem; background:#fff; color:var(--encre); border:1px solid #8b93ad; border-radius:.5rem; }
 .commandes { display:grid; gap:.75rem; justify-items:center; text-align:center; }
@@ -57,3 +58,6 @@ nav { display:flex; justify-content:space-between; align-items:center; color:var
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 .liste .bassa { display:block; color:var(--doux); }
 .titre-lots { font-size:1.1rem; margin:0 0 .25rem; }
+.large { width:100%; margin-top:1.25rem; }
+.danger { color:var(--rouge); }
+.vide { color:var(--doux); font-style:italic; }

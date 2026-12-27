@@ -2,6 +2,8 @@
 // Prise : { id, etat:'enregistre'|'passe', audio?:Blob, texte?, dureeMs?, date }
 // Repère d'envoi : { id:'export:<id du lot>', date }
 // Correction du texte bassa : { id:'texte:<id de la phrase>', texte, date }
+// Correction du français : { id:'fr:<id de la phrase>', texte, date }
+// Mot ou phrase ajouté : { id:'ajout:<id de la phrase>', lot, fr, bassa, date }
 let ouverture;
 function ouvrir() {
   ouverture ??= new Promise((ok, ko) => {

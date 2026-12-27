@@ -13,7 +13,7 @@
 <main id="accueil" hidden>
   <header>
     <h1>Voix bassa</h1>
-    <p>Sous chaque phrase en français, lisez le texte en bassa. Corrigez‑le si besoin, puis prononcez‑le tel qu'il est écrit.</p>
+    <p>Sous chaque phrase en français, lisez le texte en bassa. Corrigez‑le si besoin, puis prononcez‑le tel qu'il est écrit. Vous pouvez aussi modifier le français et ajouter vos propres mots et phrases.</p>
   </header>
   <section class="avancement">
     <p id="total"></p>
@@ -22,6 +22,7 @@
   </section>
   <h2 class="titre-lots">Choisissez un thème</h2>
   <ul id="lots" class="liste"></ul>
+  <button id="ajouter-accueil" class="secondaire large">Ajouter un mot ou une phrase</button>
   <p class="note">Avancez thème par thème, à votre rythme. Envoyez le fichier à la fin de chaque thème.</p>
   <p class="note">Vos enregistrements restent sur ce téléphone tant que vous n'envoyez pas le fichier. N'effacez pas les données de Chrome avant l'envoi.</p>
 </main>
@@ -36,9 +37,27 @@
     <progress id="barre" max="1" value="0" aria-labelledby="compte"></progress>
     <button id="continuer" class="principal"></button>
     <button id="envoyer" class="secondaire">Préparer le fichier à envoyer</button>
+    <button id="ajouter" class="secondaire">Ajouter un mot ou une phrase ici</button>
     <p id="msg-lot" class="message" role="status"></p>
   </section>
   <div id="liste" class="liste"></div>
+</main>
+
+<main id="ajout" hidden>
+  <nav><button id="retour-ajout" class="lien">Retour</button></nav>
+  <h1>Ajouter un mot ou une phrase</h1>
+  <p id="ajout-lot" class="note"></p>
+  <form id="form-ajout" class="formulaire">
+    <label for="ajout-fr">En français</label>
+    <textarea id="ajout-fr" rows="2" maxlength="300" required></textarea>
+    <label for="ajout-bassa">En bassa</label>
+    <textarea id="ajout-bassa" class="saisie-bassa" lang="bas" rows="2" maxlength="300" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
+    <div id="ajout-lettres" class="touches" role="group" aria-label="Lettres bassa"></div>
+    <div id="ajout-tons" class="touches" role="group" aria-label="Ton de la lettre placée avant le curseur"></div>
+    <p class="note">Écrivez le bassa comme vous pouvez, même sans les lettres ni les tons. Vous pouvez aussi le laisser vide.</p>
+    <p id="msg-ajout" class="message" role="status"></p>
+    <button type="submit" class="principal">Ajouter, puis enregistrer ma voix</button>
+  </form>
 </main>
 
 <main id="studio" hidden>
@@ -53,11 +72,13 @@
     <div id="lecture">
       <p id="bassa" lang="bas"></p>
       <p id="a-verifier">Ce texte est à vérifier. Dites la phrase comme vous la diriez naturellement, et corrigez le texte s'il est différent.</p>
-      <button id="corriger" class="lien">Corriger le texte bassa</button>
+      <button id="corriger" class="lien">Modifier le texte</button>
     </div>
-    <form id="edition" hidden>
+    <form id="edition" class="formulaire" hidden>
+      <label for="saisie-fr">Texte en français</label>
+      <textarea id="saisie-fr" rows="2" maxlength="300" required></textarea>
       <label for="saisie">Texte en bassa</label>
-      <textarea id="saisie" lang="bas" rows="2" maxlength="300" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
+      <textarea id="saisie" class="saisie-bassa" lang="bas" rows="2" maxlength="300" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
       <div id="lettres" class="touches" role="group" aria-label="Lettres bassa"></div>
       <div id="tons" class="touches" role="group" aria-label="Ton de la lettre placée avant le curseur"></div>
       <p class="note">Écrivez comme vous pouvez : b, e, o et n suffisent si vous ne connaissez pas ces lettres. Les tons s'appliquent à la lettre placée juste avant le curseur.</p>
@@ -65,7 +86,8 @@
         <button type="button" id="abandonner" class="secondaire">Annuler</button>
         <button type="submit" class="principal">Valider</button>
       </div>
-      <button type="button" id="retablir" class="lien">Remettre le texte d'origine</button>
+      <button type="button" id="retablir" class="lien">Remettre les textes d'origine</button>
+      <button type="button" id="supprimer" class="lien danger">Supprimer cet ajout</button>
     </form>
   </section>
   <section id="commandes" class="commandes">

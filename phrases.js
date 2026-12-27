@@ -5,6 +5,7 @@
 // « deplaceeLe » : phrase venue d'un autre thème à cette date ; une prise plus ancienne reste à envoyer avec le nouveau.
 // « aVerifier » : texte bassa construit, sans source directe ; l'écran demande de le corriger.
 // « refaireAvant » : une prise plus ancienne que cette date est à refaire.
+// Le dernier lot, vide ici, reçoit les mots et phrases que la personne ajoute depuis l'accueil.
 export const LOTS = [
   {
     id: "pilote-1", titre: "Salutations, se présenter, la famille",
@@ -552,4 +553,5 @@ export const LOTS = [
       {"id": "p465", "theme": "L'école, les jeux, les animaux et la nature", "fr": "Il fait jour", "contexte": "", "bassa": "Bìnjàámùhá bíní"},
     ],
   },
+  { id: "ajouts", titre: "Mes ajouts", phrases: [] },
 ];
