@@ -154,10 +154,10 @@ test('corriger le texte bassa, le retrouver après rechargement et dans l\'expor
   await page.fill('#saisie', '');
   await page.click('#lettres button:nth-child(1)');
   await page.keyboard.type('a');
-  await page.click('[aria-label="Ton haut"]');
-  await page.click('[aria-label="Ton bas"]');
+  await page.click('#tons [aria-label="Ton haut"]');
+  await page.click('#tons [aria-label="Ton bas"]');
   await page.click('#lettres button:nth-child(2)');
-  await page.click('[aria-label="Ton descendant"]');
+  await page.click('#tons [aria-label="Ton descendant"]');
   await photo('8-edition');
   assert.equal((await page.inputValue('#saisie')).normalize('NFC'), 'Ɓàɛ̂'.normalize('NFC'));
   await page.click('#edition [type=submit]');
@@ -308,4 +308,67 @@ test('une phrase déplacée, déjà enregistrée, reste à envoyer après un anc
   await page.goto(base);
   await page.reload();
   assert.equal(await page.textContent('#lots li:nth-child(2) .etat'), 'À envoyer');
+});
+
+test('modifier le français, ajouter une phrase dans un thème et depuis l\'accueil, supprimer', async t => {
+  const { page } = await lancer(t);
+  const photo = async n => { if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, n + '.png') }); };
+  await page.goto(base + '#pilote-1/4');
+  await attendre(page, '4 sur 40');
+  await page.click('#corriger');
+  await photo('20-modifier');
+  assert.equal(await page.isVisible('#supprimer'), false, 'une phrase de départ ne se supprime pas');
+  await page.fill('#saisie-fr', 'Je vais bien');
+  await page.click('#edition [type=submit]');
+  await page.waitForFunction(() => document.querySelector('#francais').textContent === 'Je vais bien');
+  assert.equal(await message(page), 'Français modifié.');
+
+  await page.goto(base + '#pilote-1');
+  await page.click('#ajouter');
+  await page.waitForSelector('#ajout:not([hidden])');
+  await photo('21-ajouter');
+  await page.fill('#ajout-fr', 'Bonsoir');
+  await page.click('#ajout-lettres button:nth-child(1)');
+  await page.click('#form-ajout [type=submit]');
+  await attendre(page, '41 sur 41');
+  assert.equal(await page.textContent('#bassa'), 'Ɓ');
+  await enregistrer(page);
+  await page.click('#corriger');
+  await page.fill('#saisie', 'essai');
+  await page.click('#edition [type=submit]');
+  await page.waitForFunction(() => document.querySelector('#bassa').textContent === 'essai');
+
+  // Depuis l'accueil, sans texte bassa ; tout se retrouve après rechargement.
+  await page.goto(base + '#');
+  await page.click('#ajouter-accueil');
+  await page.fill('#ajout-fr', 'Un mot');
+  await page.click('#form-ajout [type=submit]');
+  await attendre(page, '1 sur 1');
+  assert.equal(await page.textContent('#bassa'), 'Texte bassa à écrire');
+  await page.reload();
+  await attendre(page, '1 sur 1');
+  await page.click('#corriger');
+  await page.click('#supprimer');
+  await page.click('#supprimer');
+  await page.waitForSelector('#lot:not([hidden])');
+  assert.match(await page.textContent('#compte'), /Ajoutez ici/);
+  await photo('22-vide');
+
+  await page.goto(base + '#pilote-1');
+  await page.reload();
+  assert.match(await page.textContent('#liste'), /Je vais bien/);
+  await photo('23-liste');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#envoyer')]);
+  await dl.saveAs(join(dossier, 'k.zip'));
+  const { phrases } = JSON.parse(execFileSync('unzip', ['-p', join(dossier, 'k.zip'), 'index.json'], { encoding: 'utf8' }));
+  assert.deepEqual([phrases[3].fr, phrases[3].frCorrige, phrases[3].bassaCorrige, phrases[3].ajout], ['Ça va bien', 'Je vais bien', null, false]);
+  const p = phrases.at(-1);
+  assert.deepEqual([p.fr, p.bassa, p.ajout, p.etat], ['Bonsoir', 'essai', true, 'enregistre']);
+  assert.match(p.id, /^p\d{3,}$/);
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const r of ['#', '#pilote-1/ajouter', '#pilote-1/41']) {
+    await page.goto(base + r);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), r);
+  }
+  assert.deepEqual(page.erreurs, []);
 });

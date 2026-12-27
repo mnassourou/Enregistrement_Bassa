@@ -8,8 +8,10 @@ const DUREE_MAX_MS = 20000, DUREE_MIN_MS = 400, NIVEAU_MIN = 0.02;
 
 const prises = new Map();
 const corrections = new Map(); // id de la phrase -> { texte bassa corrigé, date }
+const francais = new Map();    // id de la phrase -> { texte français corrigé, date }
 const exports = new Map();     // id du lot -> date du dernier fichier préparé
 let lot = null;         // lot affiché, null sur l'accueil
+let ajoutOuvert = false; // écran d'ajout affiché
 let courante = -1;      // index de la phrase affichée dans le lot, -1 hors du studio
 let etat = 'repos';     // repos | demarrage | enregistre | sauvegarde
 let session = null;     // enregistrement en cours
@@ -21,6 +23,8 @@ let urlLecture = null;
 const estPerimee = p => !!p.refaireAvant && prises.get(p.id)?.etat === 'enregistre' && prises.get(p.id).date < p.refaireAvant;
 const estFaite = p => prises.get(p.id)?.etat === 'enregistre' && !estPerimee(p);
 const texteBassa = p => corrections.get(p.id)?.texte ?? p.bassa;
+const texteFrancais = p => francais.get(p.id)?.texte ?? p.fr;
+const SANS_TEXTE = 'Texte bassa à écrire';
 const nbFaites = l => l.phrases.filter(estFaite).length;
 const phrase = () => lot?.phrases[courante];
 
@@ -38,6 +42,7 @@ function router() {
   const [idLot, numero] = location.hash.slice(1).split('/');
   lot = LOTS.find(l => l.id === idLot) ?? null;
   const n = Number(numero);
+  ajoutOuvert = !!lot && numero === 'ajouter';
   courante = lot && Number.isInteger(n) && n >= 1 && n <= lot.phrases.length ? n - 1 : -1;
   for (const zone of ['msg-studio', 'msg-lot', 'msg-accueil']) dire(zone, '');
   if (courante < 0) fermerMicro();
@@ -48,9 +53,11 @@ function router() {
 /* ---------- Affichage ---------- */
 function afficher() {
   $('accueil').hidden = !!lot;
-  $('lot').hidden = !lot || courante >= 0;
+  $('ajout').hidden = !ajoutOuvert;
+  $('lot').hidden = !lot || courante >= 0 || ajoutOuvert;
   $('studio').hidden = courante < 0;
   if (!lot) afficherAccueil();
+  else if (ajoutOuvert) afficherAjout();
   else if (courante < 0) afficherLot();
   else afficherPhrase();
 }
@@ -72,11 +79,13 @@ function ligne(fr, detail, etatTexte, fait, action) {
 /** Vrai si une prise ou une correction du lot est plus récente que son dernier export. */
 function resteAEnvoyer(l) {
   const envoi = exports.get(l.id) ?? '';
-  return l.phrases.some(p => (estFaite(p) && (prises.get(p.id).date > envoi || p.deplaceeLe > envoi)) || (corrections.get(p.id)?.date ?? '') > envoi);
+  return l.phrases.some(p => (estFaite(p) && (prises.get(p.id).date > envoi || p.deplaceeLe > envoi)) 
+    || [corrections.get(p.id), francais.get(p.id), p.ajout].some(x => (x?.date ?? '') > envoi));
 }
 function etatLot(l) {
   const faites = nbFaites(l), total = l.phrases.length;
-  if (!faites) return `${total} phrases`;
+  if (!total) return 'Vide';
+  if (!faites) return `${total} phrase${total > 1 ? 's' : ''}`;
   if (faites < total) return `${faites} sur ${total}`;
   return resteAEnvoyer(l) ? 'À envoyer' : 'Fichier préparé';
 }
@@ -85,20 +94,21 @@ function afficherAccueil() {
   const faites = LOTS.reduce((n, l) => n + nbFaites(l), 0), total = LOTS.reduce((n, l) => n + l.phrases.length, 0);
   $('total').textContent = `${accorder(faites)} sur ${total}`;
   $('lots').replaceChildren(...LOTS.map(l =>
-    ligne(l.titre, null, etatLot(l), nbFaites(l) === l.phrases.length, () => allerA(l))));
+    ligne(l.titre, null, etatLot(l), l.phrases.length > 0 && nbFaites(l) === l.phrases.length, () => allerA(l))));
 }
 const accorder = n => `${n} phrase${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''}`;
 
 function afficherLot() {
-  const faites = nbFaites(lot), total = lot.phrases.length, corrige = lot.phrases.some(p => corrections.has(p.id));
+  const faites = nbFaites(lot), total = lot.phrases.length, corrige = lot.phrases.some(p => corrections.has(p.id) || francais.has(p.id) || p.ajout);
   $('titre-lot').textContent = lot.titre;
-  $('compte').textContent = faites < total ? `${accorder(faites)} sur ${total}`
-    : `Les ${total} phrases sont enregistrées.` + (resteAEnvoyer(lot) ? ' Il reste à envoyer le fichier.' : ' Le fichier a été préparé.');
-  $('barre').value = faites / total;
+  $('compte').textContent = !total ? 'Ajoutez ici les mots et les phrases de votre choix.' : faites < total ? `${accorder(faites)} sur ${total}`
+    : (total > 1 ? `Les ${total} phrases sont enregistrées.` : 'La phrase est enregistrée.') + (resteAEnvoyer(lot) ? ' Il reste à envoyer le fichier.' : ' Le fichier a été préparé.');
+  $('barre').hidden = !total;
+  $('barre').value = total ? faites / total : 0;
   $('continuer').hidden = faites === total;
   $('continuer').textContent = lot.phrases.some(p => prises.has(p.id)) ? 'Continuer' : 'Commencer';
   $('envoyer').hidden = !faites && !corrige;
-  $('envoyer').className = faites === total ? 'principal' : 'secondaire';
+  $('envoyer').className = total && faites === total ? 'principal' : 'secondaire';
 
   const liste = $('liste');
   liste.replaceChildren();
@@ -116,9 +126,9 @@ function afficherLot() {
     const bassa = document.createElement('span');
     bassa.className = 'bassa';
     bassa.lang = 'bas';
-    bassa.textContent = texteBassa(p);
+    bassa.textContent = texteBassa(p) || SANS_TEXTE;
     const etatTexte = estPerimee(p) ? 'À refaire' : { enregistre: 'Enregistrée', passe: 'Passée' }[prises.get(p.id)?.etat] ?? 'À faire';
-    ul.append(ligne(p.fr, bassa, etatTexte, estFaite(p), () => allerA(lot, i)));
+    ul.append(ligne(texteFrancais(p), bassa, etatTexte, estFaite(p), () => allerA(lot, i)));
   });
 }
 
@@ -126,9 +136,9 @@ function afficherPhrase() {
   const p = phrase();
   $('position').textContent = `${courante + 1} sur ${lot.phrases.length}`;
   $('theme').textContent = p.theme;
-  $('francais').textContent = p.fr;
+  $('francais').textContent = texteFrancais(p);
   $('contexte').textContent = p.contexte;
-  $('bassa').textContent = texteBassa(p);
+  montrerBassa(p);
   $('a-verifier').hidden = !p.aVerifier;
   montrerEdition(false);
   afficherCommandes();
@@ -153,7 +163,12 @@ function afficherCommandes() {
   $('suivant').textContent = !faite ? 'Passer' : courante === lot.phrases.length - 1 ? 'Terminer' : 'Suivante';
   $('suivant').className = faite ? 'principal' : 'secondaire';
 }
-/* ---------- Correction du texte bassa ---------- */
+function montrerBassa(p) {
+  $('bassa').textContent = texteBassa(p) || SANS_TEXTE;
+  $('bassa').classList.toggle('vide', !texteBassa(p));
+}
+/* ---------- Correction des textes ---------- */
+const propre = t => t.normalize('NFC').replace(/\s+/g, ' ').trim();
 function montrerEdition(ouverte) {
   $('lecture').hidden = ouverte;
   $('edition').hidden = !ouverte;
@@ -165,33 +180,84 @@ function corriger() {
   dire('msg-studio', '');
   const p = phrase();
   $('saisie').value = texteBassa(p);
-  $('retablir').hidden = !corrections.has(p.id);
+  $('saisie-fr').value = texteFrancais(p);
+  $('retablir').hidden = !corrections.has(p.id) && !francais.has(p.id);
+  $('supprimer').hidden = !p.ajout;
+  $('supprimer').textContent = 'Supprimer cet ajout';
   montrerEdition(true);
   $('saisie').focus();
   $('saisie').setSelectionRange($('saisie').value.length, $('saisie').value.length);
 }
-async function validerTexte(saisie) {
-  const p = phrase();
-  const texte = saisie.normalize('NFC').replace(/\s+/g, ' ').trim();
-  const avant = texteBassa(p).normalize('NFC');
+/** Garde un texte corrigé ; vide ou identique à l'original, la correction est retirée. */
+async function garderTexte(table, prefixe, p, texte, origine) {
+  if (!texte || texte === propre(origine)) {
+    await effacer(prefixe + p.id);
+    table.delete(p.id);
+  } else if (texte !== table.get(p.id)?.texte) {
+    const correction = { id: prefixe + p.id, texte, date: new Date().toISOString() };
+    await ecrire(correction);
+    table.set(p.id, correction);
+  }
+}
+async function validerTexte(saisie, saisieFr) {
+  const p = phrase(), texte = propre(saisie), fr = propre(saisieFr);
+  const avant = propre(texteBassa(p)), avantFr = propre(texteFrancais(p));
   let message = '', alerte = false;
   try {
-    if (!texte || texte === p.bassa.normalize('NFC')) {
-      await effacer('texte:' + p.id);
-      corrections.delete(p.id);
-    } else if (texte !== avant) {
-      const correction = { id: 'texte:' + p.id, texte, date: new Date().toISOString() };
-      await ecrire(correction);
-      corrections.set(p.id, correction);
+    if (p.ajout) {
+      // Un ajout n'a pas d'original à garder : on le modifie directement.
+      const ajout = { ...p.ajout, fr: fr || avantFr, bassa: texte, date: new Date().toISOString() };
+      if (ajout.fr !== avantFr || texte !== avant) {
+        await ecrire(ajout);
+        Object.assign(p, { fr: ajout.fr, bassa: ajout.bassa, ajout });
+      }
+    } else {
+      await garderTexte(corrections, 'texte:', p, texte, p.bassa);
+      await garderTexte(francais, 'fr:', p, fr, p.fr);
     }
-    if (texteBassa(p).normalize('NFC') !== avant) {
+    if (propre(texteBassa(p)) !== avant) {
       message = estFaite(p) ? "Texte modifié. Si votre enregistrement dit autre chose, refaites-le." : 'Texte modifié. Vous pouvez enregistrer.';
-    }
+    } else if (propre(texteFrancais(p)) !== avantFr) message = 'Français modifié.';
   } catch (e) { message = messageErreur(e, "Le texte n'a pas pu être gardé. Réessayez."); alerte = true; }
   if (phrase() !== p) return;
-  if (!alerte) { $('bassa').textContent = texteBassa(p); montrerEdition(false); }
+  if (!alerte) { montrerBassa(p); $('francais').textContent = texteFrancais(p); montrerEdition(false); }
   else $('commandes').hidden = false; // le message s'affiche dans cette zone
   dire('msg-studio', message, alerte);
+}
+
+/* ---------- Mots et phrases ajoutés ---------- */
+const placer = a => LOTS.find(l => l.id === a.lot)?.phrases.push(
+  { id: a.id.slice(6), theme: 'Mes ajouts', fr: a.fr, contexte: '', bassa: a.bassa, ajout: a });
+function afficherAjout() {
+  $('form-ajout').reset();
+  $('ajout-lot').textContent = lot.id === 'ajouts' ? '' : `Dans le thème « ${lot.titre} »`;
+  dire('msg-ajout', '');
+}
+async function ajouter() {
+  const l = lot, fr = propre($('ajout-fr').value), bouton = $('form-ajout').querySelector('[type=submit]');
+  if (!fr) { $('ajout-fr').value = ''; $('ajout-fr').reportValidity(); return; }
+  // Identifiant de la même forme que les autres, unique d'un téléphone à l'autre.
+  const a = { id: `ajout:p9${Date.now()}`, lot: l.id, fr, bassa: propre($('ajout-bassa').value), date: new Date().toISOString() };
+  bouton.disabled = true;
+  try {
+    await ecrire(a);
+    navigator.storage?.persist?.();
+    placer(a);
+    // L'écran d'ajout est remplacé dans l'historique : « Retour » n'y ramène pas.
+    if (ajoutOuvert && lot === l) location.replace('#' + adresse(l, l.phrases.length - 1));
+  } catch (e) { dire('msg-ajout', messageErreur(e, "L'ajout n'a pas pu être gardé. Réessayez."), true); }
+  finally { bouton.disabled = false; }
+}
+async function supprimer() {
+  const p = phrase(), l = lot;
+  if ($('supprimer').textContent !== 'Toucher encore pour supprimer') { $('supprimer').textContent = 'Toucher encore pour supprimer'; return; }
+  try {
+    await effacer('ajout:' + p.id);
+    await effacer(p.id);
+    prises.delete(p.id);
+    l.phrases.splice(l.phrases.indexOf(p), 1);
+    location.replace('#' + adresse(l));
+  } catch (e) { $('commandes').hidden = false; dire('msg-studio', messageErreur(e, "L'ajout n'a pas pu être supprimé. Réessayez."), true); }
 }
 
 function changerEtat(e) { etat = e; afficherCommandes(); }
@@ -362,9 +428,9 @@ async function envoyer() {
   dire('msg-lot', 'Préparation du fichier…');
   try {
     const fichiers = [];
-    const phrases = l.phrases.map(({ refaireAvant, deplaceeLe, ...p }) => {
+    const phrases = l.phrases.map(({ refaireAvant, deplaceeLe, ajout, ...p }) => {
       const prise = estPerimee({ ...p, refaireAvant }) ? undefined : prises.get(p.id);
-      const ligne = { ...p, bassaCorrige: corrections.get(p.id)?.texte ?? null, etat: prise?.etat ?? 'a_faire' };
+      const ligne = { ...p, ajout: !!ajout, frCorrige: francais.get(p.id)?.texte ?? null, bassaCorrige: corrections.get(p.id)?.texte ?? null, etat: prise?.etat ?? 'a_faire' };
       if (ligne.etat === 'enregistre') {
         ligne.fichier = `audio/${p.id}.${extension(prise.audio.type)}`;
         Object.assign(ligne, { bassaEnregistre: prise.texte ?? null, type: prise.audio.type, dureeMs: prise.dureeMs, pic: prise.pic, date: prise.date });
@@ -397,8 +463,14 @@ $('ecouter').onclick = ecouter;
 installerTouches($('saisie'), $('lettres'), $('tons'));
 $('corriger').onclick = corriger;
 $('abandonner').onclick = () => { montrerEdition(false); dire('msg-studio', ''); };
-$('retablir').onclick = () => validerTexte('');
-$('edition').onsubmit = e => { e.preventDefault(); validerTexte($('saisie').value); };
+$('retablir').onclick = () => validerTexte('', '');
+$('supprimer').onclick = supprimer;
+$('edition').onsubmit = e => { e.preventDefault(); validerTexte($('saisie').value, $('saisie-fr').value); };
+installerTouches($('ajout-bassa'), $('ajout-lettres'), $('ajout-tons'));
+$('form-ajout').onsubmit = e => { e.preventDefault(); ajouter(); };
+$('ajouter').onclick = () => { location.hash = lot.id + '/ajouter'; };
+$('ajouter-accueil').onclick = () => { location.hash = 'ajouts/ajouter'; };
+$('retour-ajout').onclick = () => allerA(lot);
 lecteur.onended = arreterLecture;
 $('suivant').onclick = suivante;
 $('precedent').onclick = () => allerA(lot, courante - 1);
@@ -426,6 +498,8 @@ $('installer').onclick = async () => { $('installer').hidden = true; await invit
 try {
   for (const p of await lireTout()) {
     if (p.id.startsWith('texte:')) corrections.set(p.id.slice(6), p);
+    else if (p.id.startsWith('fr:')) francais.set(p.id.slice(3), p);
+    else if (p.id.startsWith('ajout:')) placer(p);
     else if (p.id.startsWith('export:')) exports.set(p.id.slice(7), p.date);
     else prises.set(p.id, p);
   }
