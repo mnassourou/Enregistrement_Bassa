@@ -206,7 +206,7 @@ test('mise à jour : prises du pilote gardées, « Un homme » à refaire, un fi
   });
   await page.goto(base);
   await page.reload();
-  assert.equal(await page.textContent('#total'), '39 phrases enregistrées sur 486');
+  assert.equal(await page.textContent('#total'), '39 phrases enregistrées sur 559');
   await photo('11-themes');
   await page.click('#lots li:nth-child(1) button');
   await page.waitForSelector('#lot:not([hidden])');
@@ -233,9 +233,9 @@ test('mise à jour : prises du pilote gardées, « Un homme » à refaire, un fi
   await page.waitForSelector('#accueil:not([hidden])');
   assert.equal(await page.textContent('#lots li:nth-child(1) .etat'), 'Fichier préparé');
 
-  await page.click('#lots li:nth-child(3) button');
+  await page.click('#lots li:nth-child(5) button');
   await page.click('#continuer');
-  await attendre(page, '1 sur 40');
+  await attendre(page, '1 sur 38');
   await enregistrer(page);
   await page.click('#retour');
   await page.waitForSelector('#lot:not([hidden])');
@@ -250,7 +250,7 @@ test('mise à jour : prises du pilote gardées, « Un homme » à refaire, un fi
 test('les identifiants sont uniques et acceptés par l\'import', async () => {
   const { LOTS } = await import('../phrases.js');
   const ids = LOTS.flatMap(l => l.phrases.map(p => p.id));
-  assert.equal(new Set(ids).size, 486);
+  assert.equal(new Set(ids).size, 559);
   assert.ok(ids.every(i => /^p\d{3,}$/.test(i)));
 });
 
