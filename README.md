@@ -1,7 +1,8 @@
 # Voix bassa
 
 Application web installable pour qu'un locuteur du bassa enregistre des phrases, même sans connexion.
-460 phrases en 11 thèmes : le pilote (40 phrases) et 10 thèmes tirés du même fichier, sans les doublons.
+486 phrases en 12 thèmes : le pilote (40 phrases), 10 thèmes tirés du même fichier sans les doublons, et 26 phrases conjuguées (`conjugaison-1`).
+Les phrases conjuguées sont construites : `aVerifier` affiche une demande de vérification sous le texte bassa.
 
 ## Utilisation (Android)
 
@@ -19,7 +20,7 @@ Un fichier par thème, tous au même format.
 
 - `index.json` : la liste des phrases, leur état (`enregistre`, `passe`, `a_faire`) et le fichier audio associé.
   `bassa` est le texte d'origine, `bassaCorrige` la correction du locuteur (ou `null`), `bassaEnregistre` le texte affiché pendant la prise.
-- `audio/pNNN.webm` : une prise par phrase. `NNN` est le numéro de ligne du fichier source ; `p1NNN` est la deuxième façon de dire de la ligne `NNN`.
+- `audio/pNNN.webm` : une prise par phrase. `NNN` est le numéro de ligne du fichier source ; `p1NNN` est la deuxième façon de dire de la ligne `NNN` ; `p2SSP` est la phrase conjuguée de la série `SS` à la personne `P` (1 je … 6 ils/elles).
 
 ## Modifier
 

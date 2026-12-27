@@ -1,5 +1,9 @@
 // Lots de phrases. « id » reprend le numéro de ligne du fichier source (p1NNN : deuxième façon de dire
 // de la ligne NNN). Ne jamais changer un id : les enregistrements et l'application de l'apprenant en dépendent.
+// p2SSP : phrase conjuguée, série SS, personne P (1 je, 2 tu, 3 il/elle, 4 nous, 5 vous, 6 ils/elles). Les personnes
+// absentes d'une série existent déjà ailleurs : être p154 p152 p155, avoir p182 p180, faim p415 p430, manger p151,
+// vouloir p200, voir p256.
+// « aVerifier » : texte bassa construit, sans source directe ; l'écran demande de le corriger.
 // « refaireAvant » : une prise plus ancienne que cette date est à refaire.
 export const LOTS = [
   {
@@ -45,6 +49,37 @@ export const LOTS = [
       {"id": "p226", "theme": "La famille", "fr": "Donne à ton frère", "contexte": "", "bassa": "Tí mànyûŋ!"},
       {"id": "p427", "theme": "La famille", "fr": "L'enfant est malade", "contexte": "", "bassa": "Mǎn à ŋ́kɔ̀n"},
       {"id": "p216", "theme": "La famille", "fr": "Je t'aime", "contexte": "", "bassa": "Mɛ̀ ŋ́gwēs wɛ̂"},
+    ],
+  },
+  {
+    id: "conjugaison-1", titre: "Conjuguer : je, tu, il, nous, vous, ils",
+    phrases: [
+      {"id": "p2014", "theme": "Être quelque part", "fr": "Nous sommes à la maison", "contexte": "", "bassa": "Dì yè í mbāy", "aVerifier": true},
+      {"id": "p2015", "theme": "Être quelque part", "fr": "Où êtes-vous ?", "contexte": "À plusieurs personnes", "bassa": "Nì yè hɛ́ɛ́?", "aVerifier": true},
+      {"id": "p2016", "theme": "Être quelque part", "fr": "Ils sont là", "contexte": "", "bassa": "Ɓá yè hâ", "aVerifier": true},
+      {"id": "p2022", "theme": "Avoir", "fr": "As-tu de l'argent ?", "contexte": "À une personne que l'on tutoie", "bassa": "Ù gwèé mɔ́nī ɛ̀?", "aVerifier": true},
+      {"id": "p2024", "theme": "Avoir", "fr": "Nous avons de l'eau", "contexte": "", "bassa": "Dì gwèé màlép", "aVerifier": true},
+      {"id": "p2025", "theme": "Avoir", "fr": "Avez-vous du riz ?", "contexte": "À plusieurs personnes", "bassa": "Nì gwèé kón ɛ̀?", "aVerifier": true},
+      {"id": "p2026", "theme": "Avoir", "fr": "Ils ont de l'argent", "contexte": "", "bassa": "Ɓá gwèé mɔ́nī", "aVerifier": true},
+      {"id": "p2033", "theme": "Avoir faim", "fr": "Il a faim, elle a faim", "contexte": "", "bassa": "Njàl ì gwèé nyɛ́", "aVerifier": true},
+      {"id": "p2034", "theme": "Avoir faim", "fr": "Nous avons faim", "contexte": "", "bassa": "Njàl ì gwèé ɓés", "aVerifier": true},
+      {"id": "p2035", "theme": "Avoir faim", "fr": "Avez-vous faim ?", "contexte": "À plusieurs personnes", "bassa": "Njàl ì gwèé ɓéé ɛ̀?", "aVerifier": true},
+      {"id": "p2036", "theme": "Avoir faim", "fr": "Ils ont faim", "contexte": "", "bassa": "Njàl ì gwèé ɓɔ́", "aVerifier": true},
+      {"id": "p2042", "theme": "Manger", "fr": "Que manges-tu ?", "contexte": "À une personne que l'on tutoie", "bassa": "Ù ńjɛ̄ kíí?", "aVerifier": true},
+      {"id": "p2043", "theme": "Manger", "fr": "Il mange du riz, elle mange du riz", "contexte": "", "bassa": "À ńjɛ̄ kón", "aVerifier": true},
+      {"id": "p2044", "theme": "Manger", "fr": "Nous mangeons de la viande", "contexte": "", "bassa": "Dì ńjɛ̄ nūgā", "aVerifier": true},
+      {"id": "p2045", "theme": "Manger", "fr": "Que mangez-vous ?", "contexte": "À plusieurs personnes", "bassa": "Nì ńjɛ̄ kíí?", "aVerifier": true},
+      {"id": "p2046", "theme": "Manger", "fr": "Ils mangent du plantain", "contexte": "", "bassa": "Ɓá ńjɛ̄ lìkɔ̀ndɔ̀", "aVerifier": true},
+      {"id": "p2052", "theme": "Vouloir", "fr": "Veux-tu manger ?", "contexte": "À une personne que l'on tutoie", "bassa": "Ù ńsòmból jɛ́ ɛ̀?", "aVerifier": true},
+      {"id": "p2053", "theme": "Vouloir", "fr": "Il veut boire de l'eau, elle veut boire de l'eau", "contexte": "", "bassa": "À ńsòmból nyɔ́ málép", "aVerifier": true},
+      {"id": "p2054", "theme": "Vouloir", "fr": "Nous voulons manger", "contexte": "", "bassa": "Dì ńsòmból jɛ́", "aVerifier": true},
+      {"id": "p2055", "theme": "Vouloir", "fr": "Voulez-vous boire de l'eau ?", "contexte": "À plusieurs personnes", "bassa": "Nì ńsòmból nyɔ́ málép ɛ̀?", "aVerifier": true},
+      {"id": "p2056", "theme": "Vouloir", "fr": "Ils veulent manger", "contexte": "", "bassa": "Ɓá ńsòmból jɛ́", "aVerifier": true},
+      {"id": "p2062", "theme": "Voir, dans le passé", "fr": "As-tu vu ?", "contexte": "À une personne que l'on tutoie", "bassa": "Ù ǹtɛ́hɛ̂ ɛ̀?", "aVerifier": true},
+      {"id": "p2063", "theme": "Voir, dans le passé", "fr": "Il n'a pas vu, elle n'a pas vu", "contexte": "", "bassa": "À ǹtɛ́hɛ́ ɓē", "aVerifier": true},
+      {"id": "p2064", "theme": "Voir, dans le passé", "fr": "Nous avons vu", "contexte": "", "bassa": "Dì ǹtɛ́hɛ̂", "aVerifier": true},
+      {"id": "p2065", "theme": "Voir, dans le passé", "fr": "Avez-vous vu ?", "contexte": "À plusieurs personnes", "bassa": "Nì ǹtɛ́hɛ̂ ɛ̀?", "aVerifier": true},
+      {"id": "p2066", "theme": "Voir, dans le passé", "fr": "Ils n'ont pas vu", "contexte": "", "bassa": "Ɓá ǹtɛ́hɛ́ ɓē", "aVerifier": true},
     ],
   },
   {

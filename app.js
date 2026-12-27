@@ -129,6 +129,7 @@ function afficherPhrase() {
   $('francais').textContent = p.fr;
   $('contexte').textContent = p.contexte;
   $('bassa').textContent = texteBassa(p);
+  $('a-verifier').hidden = !p.aVerifier;
   montrerEdition(false);
   afficherCommandes();
 }
